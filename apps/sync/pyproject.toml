@@ -1,0 +1,23 @@
+[project]
+name = "vaght-sync"
+version = "0.1.0"                       # release-please bumps it
+description = "vaght-sync: two-way calendar sync (free/busy polling, event writes) and conflict detection."
+requires-python = ">=3.14"
+dependencies = [
+  "vaght-api",
+  "vaght-common",
+  "anyio>=4.15",
+  "structlog>=26.1",
+  "prometheus-client>=0.26",
+]
+
+[project.scripts]
+vaght-sync = "vaght_sync.__main__:run"
+
+[tool.uv.sources]
+vaght-api = { workspace = true }
+vaght-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.13"]
+build-backend = "uv_build"
