@@ -1,0 +1,19 @@
+{
+  "name": "@vaght/ts-config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "tsconfig and ESLint presets shared by the vaght web apps.",
+  "exports": {
+    "./tsconfig.next.json": "./tsconfig.next.json",
+    "./eslint": "./eslint.next.mjs"
+  },
+  "peerDependencies": {
+    "eslint": "^10.13.0",
+    "eslint-config-next": "^16.4.6"
+  },
+  "devDependencies": {
+    "eslint": "^10.13.0",
+    "eslint-config-next": "^16.4.6"
+  }
+}
