@@ -1,0 +1,40 @@
+[project]
+name = "vaght-api"
+version = "0.1.0"                       # release-please bumps it
+description = "vaght API: REST /v1, MCP server, outbox relay, event consumers and scheduled jobs."
+requires-python = ">=3.14"
+dependencies = [
+  "fastapi>=0.159",
+  "uvicorn>=0.40",
+  "uvloop>=0.22; sys_platform != 'win32'",
+  "httptools>=0.7",
+  "pydantic>=2.14",
+  "pydantic-settings>=2.16",
+  "sqlalchemy[asyncio]>=2.1",
+  "asyncpg>=0.32",
+  "alembic>=1.20",
+  "httpx>=0.28",
+  "pyjwt[crypto]>=2.15",
+  "redis>=8.1",
+  "aiokafka>=0.14",
+  "structlog>=26.1",
+  "prometheus-client>=0.26",
+  "opentelemetry-sdk>=1.45",
+  "opentelemetry-exporter-otlp-proto-http>=1.45",
+  "opentelemetry-instrumentation-fastapi>=0.66b1",
+  "opentelemetry-instrumentation-sqlalchemy>=0.66b1",
+  "opentelemetry-instrumentation-httpx>=0.66b1",
+  "mcp>=2.3",
+  "vaght-common",
+  "segno>=1.6",
+  "tzdata>=2026.1",
+  "jsonschema>=4.26",
+  "pyyaml>=6.0",
+]
+
+[tool.uv.sources]
+vaght-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11,<0.13"]
+build-backend = "uv_build"
