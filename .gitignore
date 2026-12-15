@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# JavaScript
+node_modules/
+.next/
+out/
+coverage/
+storybook-static/
+playwright-report/
+test-results/
+blob-report/
+*.tsbuildinfo
+.lighthouseci/
+
+# brand assets copied at build time from @resana/ui
+apps/*/public/icon.svg
+apps/*/public/icon-512.png
+apps/*/public/apple-touch-icon.png
+
+# Helm
+deploy/helm/*/charts/
+*.tgz
+
+# local state and secrets
+.env
+.env.local
+.cache/
+.bin/
+*.log
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.schemathesis/
+platform/core/.venv/
+.env.dev
