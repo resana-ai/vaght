@@ -1,0 +1,14 @@
+[project]
+name = "vaght-common"
+version = "0.0.0"
+description = "Code shared by the vaght API and workers: ids, CloudEvents, Persian text, phones, Jalali, crypto, logging."
+requires-python = ">=3.14"
+dependencies = [
+  "pydantic>=2.14",
+  "structlog>=26.1",
+  "cryptography>=46",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.13"]
+build-backend = "uv_build"
