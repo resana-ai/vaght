@@ -1,0 +1,11 @@
+Copyright © 2026 Resana AI. All rights reserved.
+
+This software and its documentation are proprietary and confidential. No part of it may be copied,
+modified, distributed, sublicensed or used to provide a service without prior written permission
+from Resana AI.
+
+Third-party components keep their own licences:
+  - packages/ui (@resana/ui) — Apache License 2.0, see packages/ui/LICENSE
+  - deploy/helm/resana-service — Apache License 2.0, see deploy/helm/resana-service/LICENSE
+  - Vazirmatn and Sora fonts — SIL Open Font License 1.1
+The Resana name, logos and product marks are trademarks of Resana AI.
