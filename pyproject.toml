@@ -1,0 +1,72 @@
+[project]
+name = "vaght-workspace"
+version = "0.0.0"
+requires-python = ">=3.14"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api", "apps/sync", "packages/py-common"]
+
+[dependency-groups]
+dev = [
+  "ruff>=0.17",
+  "mypy>=2.4",
+  "pytest>=9.1",
+  "pytest-cov>=7.1",
+  "anyio>=4.15",
+  "hypothesis>=6.170",
+  "respx>=0.23",
+  "testcontainers[postgres]>=4.15",
+  "schemathesis>=4.32",
+  "jsonschema>=4.26",
+]
+docs = ["diagrams>=0.25"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["apps/*/src/*/migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "S", "ASYNC", "PT", "SIM", "PERF", "RUF", "DTZ", "TRY", "FAST"]
+ignore = ["TRY003", "RUF001", "RUF002", "RUF003", "E501", "ASYNC109"]  # Persian text in messages and docstrings is intentional
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "PLR2004", "E501", "PT018", "RUF059", "F841", "B007", "PERF401", "DTZ001"]  # Persian fixtures read best unwrapped
+"docs/diagrams/*.py" = ["S310"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["vaght_api", "vaght_sync", "vaght_common"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = ["apps/api/src", "apps/sync/src", "packages/py-common/src", "scripts"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["yaml", "testcontainers.*", "testcontainers.community.*", "aiokafka.*", "asyncpg.*", "jsonschema.*", "schemathesis.*", "diagrams.*", "segno.*", "openpyxl.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib"
+testpaths = ["apps", "packages"]
+markers = [
+  "integration: needs Docker (Testcontainers) or the local PostgreSQL",
+  "contract: OpenAPI and Platform API contract tests",
+]
+filterwarnings = ["error", "ignore::DeprecationWarning:testcontainers.*", "ignore::DeprecationWarning:docker.*"]
+
+[tool.coverage.run]
+branch = true
+source = ["apps/api/src", "apps/sync/src", "packages/py-common/src"]
+omit = ["*/migrations/*", "*/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload"]
