@@ -1,0 +1,16 @@
+# gitleaks (the security workflow): the default rules, plus what is never a secret in this repo.
+# Exact false positives in history are listed by fingerprint in .gitleaksignore.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Idempotency keys (request ids the client picks) and the bundle's fictional dev values"
+paths = [
+  '''^ecosystem/(compose|tests/e2e)/''',
+  '''^ecosystem/\.env\.example$''',
+  '''^ecosystem/config/keycloak/realm-resana\.json$''',
+  '''^ecosystem/helm/resana-hire/(values\.yaml|files/realm-resana\.json)$''',
+  '''^ecosystem/scripts/gen_(core_env|realm)\.py$''',
+]
+regexTarget = "line"
+regexes = ['''(?i)\bidempotency-key\b''']
