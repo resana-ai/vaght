@@ -1,0 +1,71 @@
+{
+  "$id": "https://vaght.resana.ai/contracts/events/vaght.booking.completed.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "description": "The meeting took place: two hours after its end with no no-show (the next pipeline step).",
+  "examples": [
+    {
+      "data": {
+        "booking_id": "bkg_06H88PJEH1TXK2GK521AMEACKW",
+        "event_type_id": "evt_06H88PJE4XSHB51KGQVJD4ZGM4",
+        "external_ref": "kadr:app_01J9X2Y3Z4",
+        "tenant_id": "org_06H887JC6XSD1FSMZQ6DEA9HM8"
+      },
+      "datacontenttype": "application/json",
+      "id": "evt_06H88PJEH1TXK2GK521AMEACKW",
+      "source": "http://vaght.localhost:3500",
+      "specversion": "1.0",
+      "subject": "bkg_06H88PJEH1TXK2GK521AMEACKW",
+      "tenantid": "org_06H887JC6XSD1FSMZQ6DEA9HM8",
+      "time": "2026-12-17T10:30:00Z",
+      "type": "vaght.booking.completed"
+    }
+  ],
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "description": "The meeting took place: two hours after its end with no no-show (the next pipeline step).",
+      "properties": {
+        "booking_id": {
+          "title": "Booking Id",
+          "type": "string"
+        },
+        "event_type_id": {
+          "title": "Event Type Id",
+          "type": "string"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "tenant_id": {
+          "title": "Tenant Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "booking_id",
+        "tenant_id",
+        "event_type_id"
+      ],
+      "title": "BookingCompleted",
+      "type": "object"
+    },
+    "type": {
+      "const": "vaght.booking.completed"
+    }
+  },
+  "title": "vaght.booking.completed"
+}

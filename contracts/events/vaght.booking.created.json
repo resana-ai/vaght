@@ -1,0 +1,114 @@
+{
+  "$id": "https://vaght.resana.ai/contracts/events/vaght.booking.created.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "description": "A booking was confirmed (Kadr and Niroo put it in the pipeline, Sohbat makes a live\nsession, Core shows a meeting card).",
+  "examples": [
+    {
+      "data": {
+        "booking_id": "bkg_06H88PJEH1TXK2GK521AMEACKW",
+        "event_type_id": "evt_06H88PJE4XSHB51KGQVJD4ZGM4",
+        "external_ref": "kadr:app_01J9X2Y3Z4",
+        "host_ids": [
+          "hst_06H887GB9SV23BNM927BEMXAXG"
+        ],
+        "location_kind": "custom",
+        "source": "link",
+        "tenant_id": "org_06H887JC6XSD1FSMZQ6DEA9HM8"
+      },
+      "datacontenttype": "application/json",
+      "id": "evt_06H88PJEH1TXK2GK521AMEACKW",
+      "source": "http://vaght.localhost:3500",
+      "specversion": "1.0",
+      "subject": "bkg_06H88PJEH1TXK2GK521AMEACKW",
+      "tenantid": "org_06H887JC6XSD1FSMZQ6DEA9HM8",
+      "time": "2026-12-17T10:30:00Z",
+      "type": "vaght.booking.created"
+    }
+  ],
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "description": "A booking was confirmed (Kadr and Niroo put it in the pipeline, Sohbat makes a live\nsession, Core shows a meeting card).",
+      "properties": {
+        "booking_id": {
+          "title": "Booking Id",
+          "type": "string"
+        },
+        "event_type_id": {
+          "title": "Event Type Id",
+          "type": "string"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "guest_resana_user_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Guest Resana User Id"
+        },
+        "host_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Host Ids",
+          "type": "array"
+        },
+        "location_kind": {
+          "title": "Location Kind",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "page",
+            "link",
+            "embed",
+            "mcp",
+            "api",
+            "manual"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "tenant_id": {
+          "title": "Tenant Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "booking_id",
+        "tenant_id",
+        "event_type_id",
+        "host_ids",
+        "location_kind",
+        "source"
+      ],
+      "title": "BookingCreated",
+      "type": "object"
+    },
+    "type": {
+      "const": "vaght.booking.created"
+    }
+  },
+  "title": "vaght.booking.created"
+}

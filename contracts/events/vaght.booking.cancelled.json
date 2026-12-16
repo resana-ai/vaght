@@ -1,0 +1,95 @@
+{
+  "$id": "https://vaght.resana.ai/contracts/events/vaght.booking.cancelled.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "description": "",
+  "examples": [
+    {
+      "data": {
+        "booking_id": "bkg_06H88PJEH1TXK2GK521AMEACKW",
+        "cancelled_by": "host",
+        "external_ref": "kadr:app_01J9X2Y3Z4",
+        "late": false,
+        "reason_code": "conflict",
+        "tenant_id": "org_06H887JC6XSD1FSMZQ6DEA9HM8"
+      },
+      "datacontenttype": "application/json",
+      "id": "evt_06H88PJEH1TXK2GK521AMEACKW",
+      "source": "http://vaght.localhost:3500",
+      "specversion": "1.0",
+      "subject": "bkg_06H88PJEH1TXK2GK521AMEACKW",
+      "tenantid": "org_06H887JC6XSD1FSMZQ6DEA9HM8",
+      "time": "2026-12-17T10:30:00Z",
+      "type": "vaght.booking.cancelled"
+    }
+  ],
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_id": {
+          "title": "Booking Id",
+          "type": "string"
+        },
+        "cancelled_by": {
+          "enum": [
+            "host",
+            "guest",
+            "agent",
+            "system"
+          ],
+          "title": "Cancelled By",
+          "type": "string"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "late": {
+          "default": false,
+          "title": "Late",
+          "type": "boolean"
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason Code"
+        },
+        "tenant_id": {
+          "title": "Tenant Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "booking_id",
+        "tenant_id",
+        "cancelled_by"
+      ],
+      "title": "BookingCancelled",
+      "type": "object"
+    },
+    "type": {
+      "const": "vaght.booking.cancelled"
+    }
+  },
+  "title": "vaght.booking.cancelled"
+}
