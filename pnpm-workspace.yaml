@@ -1,0 +1,20 @@
+packages:
+  - "apps/*"
+  - "packages/ui"
+  - "packages/ts-config"
+
+# pnpm 12: only these packages may run install scripts
+allowBuilds:
+  "@swc/core": true
+  "@parcel/watcher": true
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+peerDependencyRules:
+  # eslint-config-next's import / jsx-a11y / react plugins work with ESLint 10 but still declare ≤ 9.
+  allowedVersions:
+    eslint: "10"
+overrides:
+  # One OpenTelemetry API in the workspace: two copies break context propagation, and the copy
+  # @vercel/otel's SDK supports is < 1.10 (it would also split vitest into two instances).
+  "@opentelemetry/api": "~1.9.1"
