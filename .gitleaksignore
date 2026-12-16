@@ -1,0 +1,5 @@
+# Findings in history that are not secrets, by fingerprint (gitleaks reads this file).
+# a fictional example id in the product spec
+4392dada77af85407b6d2df50f2616beaf025374:docs/product.md:generic-api-key:978
+# a fictional example id in the product spec
+4392dada77af85407b6d2df50f2616beaf025374:docs/product.md:generic-api-key:987
