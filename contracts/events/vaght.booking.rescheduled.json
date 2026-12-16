@@ -1,0 +1,82 @@
+{
+  "$id": "https://vaght.resana.ai/contracts/events/vaght.booking.rescheduled.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "description": "The booking moved; ``booking_id`` is the new booking of the chain.",
+  "examples": [
+    {
+      "data": {
+        "booking_id": "bkg_06H88PJEH1TXK2GK521AMEACKX",
+        "external_ref": "kadr:app_01J9X2Y3Z4",
+        "previous_booking_id": "bkg_06H88PJEH1TXK2GK521AMEACKW",
+        "rescheduled_by": "guest",
+        "tenant_id": "org_06H887JC6XSD1FSMZQ6DEA9HM8"
+      },
+      "datacontenttype": "application/json",
+      "id": "evt_06H88PJEH1TXK2GK521AMEACKW",
+      "source": "http://vaght.localhost:3500",
+      "specversion": "1.0",
+      "subject": "bkg_06H88PJEH1TXK2GK521AMEACKX",
+      "tenantid": "org_06H887JC6XSD1FSMZQ6DEA9HM8",
+      "time": "2026-12-17T10:30:00Z",
+      "type": "vaght.booking.rescheduled"
+    }
+  ],
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "description": "The booking moved; ``booking_id`` is the new booking of the chain.",
+      "properties": {
+        "booking_id": {
+          "title": "Booking Id",
+          "type": "string"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "previous_booking_id": {
+          "title": "Previous Booking Id",
+          "type": "string"
+        },
+        "rescheduled_by": {
+          "enum": [
+            "host",
+            "guest",
+            "agent"
+          ],
+          "title": "Rescheduled By",
+          "type": "string"
+        },
+        "tenant_id": {
+          "title": "Tenant Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "booking_id",
+        "previous_booking_id",
+        "tenant_id",
+        "rescheduled_by"
+      ],
+      "title": "BookingRescheduled",
+      "type": "object"
+    },
+    "type": {
+      "const": "vaght.booking.rescheduled"
+    }
+  },
+  "title": "vaght.booking.rescheduled"
+}

@@ -1,0 +1,81 @@
+{
+  "$id": "https://vaght.resana.ai/contracts/events/vaght.booking.no_show.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "description": "A no-show was marked or reverted.",
+  "examples": [
+    {
+      "data": {
+        "booking_id": "bkg_06H88PJEH1TXK2GK521AMEACKW",
+        "external_ref": "kadr:app_01J9X2Y3Z4",
+        "party": "guest",
+        "reverted": false,
+        "tenant_id": "org_06H887JC6XSD1FSMZQ6DEA9HM8"
+      },
+      "datacontenttype": "application/json",
+      "id": "evt_06H88PJEH1TXK2GK521AMEACKW",
+      "source": "http://vaght.localhost:3500",
+      "specversion": "1.0",
+      "subject": "bkg_06H88PJEH1TXK2GK521AMEACKW",
+      "tenantid": "org_06H887JC6XSD1FSMZQ6DEA9HM8",
+      "time": "2026-12-17T10:30:00Z",
+      "type": "vaght.booking.no_show"
+    }
+  ],
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "description": "A no-show was marked or reverted.",
+      "properties": {
+        "booking_id": {
+          "title": "Booking Id",
+          "type": "string"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "party": {
+          "enum": [
+            "guest",
+            "host"
+          ],
+          "title": "Party",
+          "type": "string"
+        },
+        "reverted": {
+          "default": false,
+          "title": "Reverted",
+          "type": "boolean"
+        },
+        "tenant_id": {
+          "title": "Tenant Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "booking_id",
+        "tenant_id",
+        "party"
+      ],
+      "title": "BookingNoShow",
+      "type": "object"
+    },
+    "type": {
+      "const": "vaght.booking.no_show"
+    }
+  },
+  "title": "vaght.booking.no_show"
+}
