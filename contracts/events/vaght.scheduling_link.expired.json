@@ -1,0 +1,71 @@
+{
+  "$id": "https://vaght.resana.ai/contracts/events/vaght.scheduling_link.expired.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "$ref": "https://core.resana.ai/contracts/events/cloudevent.json"
+    }
+  ],
+  "description": "A one-time link ran out without a booking (follow up with the candidate).",
+  "examples": [
+    {
+      "data": {
+        "event_type_id": "evt_06H88PJE4XSHB51KGQVJD4ZGM4",
+        "external_ref": "kadr:app_01J9X2Y3Z4",
+        "scheduling_link_id": "lnk_06H88PJEH1TXK2GK521AMEACKW",
+        "tenant_id": "org_06H887JC6XSD1FSMZQ6DEA9HM8"
+      },
+      "datacontenttype": "application/json",
+      "id": "evt_06H88PJEH1TXK2GK521AMEACKW",
+      "source": "http://vaght.localhost:3500",
+      "specversion": "1.0",
+      "subject": "lnk_06H88PJEH1TXK2GK521AMEACKW",
+      "tenantid": "org_06H887JC6XSD1FSMZQ6DEA9HM8",
+      "time": "2026-12-17T10:30:00Z",
+      "type": "vaght.scheduling_link.expired"
+    }
+  ],
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "description": "A one-time link ran out without a booking (follow up with the candidate).",
+      "properties": {
+        "event_type_id": {
+          "title": "Event Type Id",
+          "type": "string"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "scheduling_link_id": {
+          "title": "Scheduling Link Id",
+          "type": "string"
+        },
+        "tenant_id": {
+          "title": "Tenant Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scheduling_link_id",
+        "tenant_id",
+        "event_type_id"
+      ],
+      "title": "SchedulingLinkExpired",
+      "type": "object"
+    },
+    "type": {
+      "const": "vaght.scheduling_link.expired"
+    }
+  },
+  "title": "vaght.scheduling_link.expired"
+}
