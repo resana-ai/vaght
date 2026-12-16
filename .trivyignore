@@ -1,0 +1,6 @@
+# Trivy (the security workflow) skips these, with the reason.
+
+# KSV-0109 "ConfigMap with secrets" flags *_TOKEN_URL, the URL of the OIDC token endpoint, not a
+# token. Secrets reach the pods from Vault through External Secrets, never through the ConfigMap;
+# the secret scanner and gitleaks still look for secret values in the chart.
+KSV-0109
