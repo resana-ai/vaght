@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/core.message.failed.json",
+  "title": "core.message.failed",
+  "description": "A send fails, bounces, is suppressed or refused; with failover, once every channel failed.",
+  "allOf": [
+    {
+      "$ref": "platform-event.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "core.message.failed"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message_id",
+        "notification_id",
+        "recipient_ref",
+        "org_id",
+        "product",
+        "channel",
+        "kind",
+        "ref",
+        "reply_ref",
+        "sequence_id",
+        "enrollment_id",
+        "enrollment_ref",
+        "step",
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "message_id": {
+          "type": "string"
+        },
+        "notification_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The notification (POST /notifications) the message carries."
+        },
+        "recipient_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Who it is for, as user:<id> or the product's ref; never an address."
+        },
+        "org_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "product": {
+          "type": "string",
+          "description": "A product id from the registry (kadr, fori, ...)."
+        },
+        "channel": {
+          "type": "string"
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reply_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sequence_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enrollment_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enrollment_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "description": "failed, suppressed or bounced."
+        },
+        "reason": {
+          "type": "string",
+          "description": "permanent, retries_exhausted, suppressed, bounced, no_connection, connection_revoked or carrier_<status>."
+        },
+        "bounce": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "message_id",
+              "channel",
+              "reason"
+            ],
+            "properties": {
+              "message_id": {
+                "type": "string"
+              },
+              "channel": {
+                "type": "string"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "description": "A failover notification's every channel, in order."
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "id": "evt_06H5K1T28NTHH7X0M9C8NZG4Y8",
+      "data": {
+        "ref": "campaign-1f0764",
+        "kind": "sequence",
+        "step": 1,
+        "bounce": "hard",
+        "org_id": "org_06H5K1T0RSVH5998FK2FSWST10",
+        "reason": "carrier_11",
+        "status": "failed",
+        "channel": "sms",
+        "product": "ahanroba",
+        "reply_ref": null,
+        "message_id": "msg_06H5K1T1M9R990TD0E4RY2JDVW",
+        "sequence_id": "seq_06H5K1T1GNT63AF37AZ0QTXBY8",
+        "enrollment_id": "enr_06H5K1T1GXVBF88MR7V93BGJVM",
+        "recipient_ref": null,
+        "enrollment_ref": "cand-sms",
+        "notification_id": null
+      },
+      "time": "2026-12-09T06:39:26.277728Z",
+      "type": "core.message.failed",
+      "source": "resana/core",
+      "subject": "msg_06H5K1T1M9R990TD0E4RY2JDVW",
+      "tenantid": "org_06H5K1T0RSVH5998FK2FSWST10",
+      "specversion": "1.0",
+      "datacontenttype": "application/json"
+    }
+  ]
+}
