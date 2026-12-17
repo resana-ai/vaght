@@ -1,0 +1,190 @@
+{
+ "region": "IR",
+ "year": 1406,
+ "version": 1,
+ "source": "Resana Core reference calendar (draft: Hijri days are computed, ops publish the official list)",
+ "days": [
+  {
+   "date": "2027-03-21",
+   "title_fa": "نوروز",
+   "title_en": "Nowruz",
+   "kind": "official",
+   "tentative": false
+  },
+  {
+   "date": "2027-03-22",
+   "title_fa": "نوروز",
+   "title_en": "Nowruz",
+   "kind": "official",
+   "tentative": false
+  },
+  {
+   "date": "2027-03-23",
+   "title_fa": "نوروز",
+   "title_en": "Nowruz",
+   "kind": "official",
+   "tentative": false
+  },
+  {
+   "date": "2027-03-24",
+   "title_fa": "نوروز",
+   "title_en": "Nowruz",
+   "kind": "official",
+   "tentative": false
+  },
+  {
+   "date": "2027-04-01",
+   "title_fa": "روز جمهوری اسلامی",
+   "title_en": "Islamic Republic Day",
+   "kind": "official",
+   "tentative": false
+  },
+  {
+   "date": "2027-04-02",
+   "title_fa": "روز طبیعت",
+   "title_en": "Nature Day",
+   "kind": "official",
+   "tentative": false
+  },
+  {
+   "date": "2027-05-16",
+   "title_fa": "عید قربان",
+   "title_en": "Eid al-Adha",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2027-05-24",
+   "title_fa": "عید غدیر",
+   "title_en": "Eid al-Ghadir",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2027-06-04",
+   "title_fa": "رحلت امام خمینی",
+   "title_en": "Demise of Imam Khomeini",
+   "kind": "official",
+   "tentative": false
+  },
+  {
+   "date": "2027-06-05",
+   "title_fa": "قیام ۱۵ خرداد",
+   "title_en": "Khordad 15 Uprising",
+   "kind": "official",
+   "tentative": false
+  },
+  {
+   "date": "2027-06-14",
+   "title_fa": "تاسوعا",
+   "title_en": "Tasua",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2027-06-15",
+   "title_fa": "عاشورا",
+   "title_en": "Ashura",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2027-07-24",
+   "title_fa": "اربعین",
+   "title_en": "Arbaeen",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2027-08-01",
+   "title_fa": "رحلت پیامبر و شهادت امام حسن مجتبی",
+   "title_en": "Demise of the Prophet and Martyrdom of Imam Hassan",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2027-08-02",
+   "title_fa": "شهادت امام رضا",
+   "title_en": "Martyrdom of Imam Reza",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2027-08-10",
+   "title_fa": "شهادت امام حسن عسکری",
+   "title_en": "Martyrdom of Imam Hassan Askari",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2027-08-19",
+   "title_fa": "میلاد پیامبر و امام جعفر صادق",
+   "title_en": "Birth of the Prophet and Imam Sadegh",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2027-11-02",
+   "title_fa": "شهادت حضرت فاطمه",
+   "title_en": "Martyrdom of Fatima",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2027-12-11",
+   "title_fa": "ولادت امام علی",
+   "title_en": "Birth of Imam Ali",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2027-12-25",
+   "title_fa": "مبعث",
+   "title_en": "Mab'ath",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2028-01-12",
+   "title_fa": "ولادت حضرت قائم",
+   "title_en": "Birth of Imam Mahdi",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2028-02-11",
+   "title_fa": "پیروزی انقلاب اسلامی",
+   "title_en": "Islamic Revolution Victory Day",
+   "kind": "official",
+   "tentative": false
+  },
+  {
+   "date": "2028-02-17",
+   "title_fa": "شهادت امام علی",
+   "title_en": "Martyrdom of Imam Ali",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2028-02-26",
+   "title_fa": "عید فطر",
+   "title_en": "Eid al-Fitr",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2028-02-27",
+   "title_fa": "تعطیل به مناسبت عید فطر",
+   "title_en": "Eid al-Fitr holiday",
+   "kind": "lunar",
+   "tentative": true
+  },
+  {
+   "date": "2028-03-19",
+   "title_fa": "ملی شدن صنعت نفت",
+   "title_en": "Oil Nationalization Day",
+   "kind": "official",
+   "tentative": false
+  }
+ ]
+}
