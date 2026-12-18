@@ -1,0 +1,276 @@
+diff --git a/platform/core/src/resana_core/kit/bus.py b/platform/core/src/resana_core/kit/bus.py
+index b43a000..6a9127b 100644
+--- a/platform/core/src/resana_core/kit/bus.py
++++ b/platform/core/src/resana_core/kit/bus.py
+@@ -132,7 +132,9 @@ class Consumer:
+                 for tp, records in batches.items():
+                     for record in records:
+                         await self._dispatch(tp.topic, record.value or b"", record.key)
+-                    await self._consumer.commit()
++                    # getmany advances all fetched partitions before any handler runs.
++                    if records:
++                        await self._consumer.commit({tp: records[-1].offset + 1})
+         finally:
+             await self._consumer.stop()
+             log.info("consumer.stopped", group=self._group)
+diff --git a/platform/core/src/resana_core/kit/telemetry.py b/platform/core/src/resana_core/kit/telemetry.py
+index add6742..1a19870 100644
+--- a/platform/core/src/resana_core/kit/telemetry.py
++++ b/platform/core/src/resana_core/kit/telemetry.py
+@@ -9,6 +9,7 @@ from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExport
+ from opentelemetry.sdk.resources import Resource
+ from opentelemetry.sdk.trace import TracerProvider
+ from opentelemetry.sdk.trace.export import BatchSpanProcessor
++from structlog.tracebacks import ExceptionDictTransformer
+ 
+ PERSONAL_KEYS = frozenset(
+     {
+@@ -44,7 +45,10 @@ def scrub(_: Any, __: str, event: MutableMapping[str, Any]) -> MutableMapping[st
+ 
+ def setup_logging(service: str, level: str = "INFO", *, json: bool = True) -> None:
+     tail: list[Any] = (
+-        [structlog.processors.dict_tracebacks, structlog.processors.JSONRenderer()]
++        [
++            structlog.processors.ExceptionRenderer(ExceptionDictTransformer(show_locals=False)),
++            structlog.processors.JSONRenderer(),
++        ]
+         if json
+         else [structlog.dev.ConsoleRenderer()]
+     )
+diff --git a/platform/core/src/resana_core/mcp/gateway.py b/platform/core/src/resana_core/mcp/gateway.py
+index 391658d..12a602e 100644
+--- a/platform/core/src/resana_core/mcp/gateway.py
++++ b/platform/core/src/resana_core/mcp/gateway.py
+@@ -35,6 +35,7 @@ from resana_core.ai import metrics, tracing
+ from resana_core.errors import ProblemError
+ from resana_core.i18n import Translator
+ from resana_core.kit.ids import new_id
++from resana_core.mcp import identifiers
+ from resana_core.mcp.federation import Federation, ProductUnavailableError, RemoteTool
+ from resana_core.mcp.tokens import delegated_token
+ from resana_core.models import AgentToolCall, Approval, PolicyGrant
+@@ -406,6 +407,8 @@ class Gateway:
+         step_seq: int,
+         reason: str | None,
+     ) -> Outcome | tuple[str, dict[str, Any], str | None, str | None]:
++        if issue := identifiers.strange(spec.input_schema, args):
++            return Outcome("error", spec.name, spec.tool_class, message=issue)
+         settings = self.rt.settings
+         key = f"{principal.run_id}:{call_id}" if principal.run_id and call_id else None
+         row: AgentToolCall | None = None
+@@ -425,6 +428,8 @@ class Gateway:
+                     await session.get(Approval, row.approval_id) if row.approval_id else None
+                 )
+                 run_args = dict(approved.edited_payload or approved.payload) if approved else args
++                if issue := identifiers.strange(spec.input_schema, run_args):
++                    return Outcome("error", spec.name, spec.tool_class, message=issue)
+                 row.status = "running"
+                 row.started_at = datetime.now(UTC)
+                 if approved is not None and spec.product != "core":
+diff --git a/platform/core/src/resana_core/mcp/identifiers.py b/platform/core/src/resana_core/mcp/identifiers.py
+new file mode 100644
+index 0000000..4741f65
+--- /dev/null
++++ b/platform/core/src/resana_core/mcp/identifiers.py
+@@ -0,0 +1,56 @@
++"""Core MCP identifier checks backported from resana_core.mcp.unsaid."""
++
++import re
++from typing import Any
++
++
++def _parts(schema: dict[str, Any]) -> list[dict[str, Any]]:
++    out = [schema]
++    for part in (schema.get("anyOf") or []) + (schema.get("oneOf") or []):
++        if isinstance(part, dict):
++            out += _parts(part)
++    return out
++
++
++# what changes an address when an identifier becomes a part of it
++_TURNS = re.compile(r"[/\\?#%\s\x00-\x1f\x7f]")
++
++
++def _named_id(name: str) -> bool:
++    return name in ("id", "ids") or name.endswith(("_id", "_ids"))
++
++
++def strange(schema: dict[str, Any] | None, args: dict[str, Any], where: str = "") -> str:
++    """Why an identifier in the call is none, before anyone is asked about it: ``x/../y`` could
++    make the product reach another route than the one that was approved. A field is an identifier
++    when the schema names it ``id`` or ``…_id``; a ``pattern`` of its own then decides. Text is
++    never looked at, and the product still checks what it builds an address from."""
++    for name, field in ((schema or {}).get("properties") or {}).items():
++        value = args.get(name)
++        if value is None or not isinstance(field, dict):
++            continue
++        for item in value if isinstance(value, list) else [value]:
++            if isinstance(item, dict):
++                for part in _parts(field):
++                    inner = part.get("items") if isinstance(value, list) else part
++                    if isinstance(inner, dict) and (why := strange(inner, item, f"{where}{name}.")):
++                        return why
++            elif isinstance(item, str) and not _fits(name, item, field):
++                return f"{where}{name}: this is not an identifier; use one a tool gave you"
++    return ""
++
++
++def _fits(name: str, value: str, field: dict[str, Any]) -> bool:
++    if not _named_id(name):
++        return True
++    parts = _parts(field)
++    parts += [p["items"] for p in parts if isinstance(p.get("items"), dict)]
++    patterns = [p["pattern"] for p in parts if isinstance(p.get("pattern"), str)]
++    if patterns:
++        try:
++            return "\n" not in value and any(re.search(p, value) for p in patterns)
++        except re.error:  # written for another language's expressions: the product decides
++            return True
++    if any(p.get("enum") or p.get("format") for p in parts):
++        return True
++    return value not in ("", ".", "..") and not _TURNS.search(value)
+diff --git a/platform/core/src/resana_core/services/orgs.py b/platform/core/src/resana_core/services/orgs.py
+index 55ff45b..c4e653b 100644
+--- a/platform/core/src/resana_core/services/orgs.py
++++ b/platform/core/src/resana_core/services/orgs.py
+@@ -24,8 +24,7 @@ from resana_core.models import (
+     VerificationRequest,
+ )
+ from resana_core.runtime import Runtime
+-from resana_core.services import billing, comms, installs, marketplace
+-from resana_core.services.accounts import avatar_color, clean_email, user_by_email
++from resana_core.services import accounts, billing, comms, installs, marketplace
+ from resana_core.templating import EmailContent
+ 
+ ROLES = ("owner", "admin", "recruiter", "hiring_manager", "interviewer", "viewer", "employee")
+@@ -253,7 +252,7 @@ async def members(
+             "email": user.email,
+             "role": membership.role,
+             "title": membership.title,
+-            "avatar_color": avatar_color(user.id),
++            "avatar_color": accounts.avatar_color(user.id),
+             "joined_at": membership.created_at.isoformat(),
+             "status": "active" if user.disabled_at is None else "disabled",
+         }
+@@ -304,8 +303,8 @@ async def invite(
+         raise invalid("unknown role", field="role")
+     if role == "owner" and await role_of(session, org_id, actor.id) != "owner":
+         raise forbidden("only owners can invite another owner")
+-    address = clean_email(email)
+-    existing = await user_by_email(session, address)
++    address = accounts.clean_email(email)
++    existing = await accounts.user_by_email(session, address)
+     if existing is not None and await role_of(session, org_id, existing.id) is not None:
+         raise conflict("this person is already a member", code_hint="already_member")
+     seats = await billing.seat_limit(session, org_id)
+diff --git a/platform/core/tests/unit/test_gateway_identifiers.py b/platform/core/tests/unit/test_gateway_identifiers.py
+new file mode 100644
+index 0000000..cd7b00d
+--- /dev/null
++++ b/platform/core/tests/unit/test_gateway_identifiers.py
+@@ -0,0 +1,75 @@
++"""Gateway input checks run before approvals or delegated calls are prepared."""
++
++from types import SimpleNamespace
++from typing import Any
++from unittest.mock import AsyncMock
++
++import pytest
++
++from resana_core.mcp import identifiers
++
++SCHEMA = {
++    "properties": {
++        "record_id": {"type": "string"},
++        "job_ids": {"type": "array", "items": {"type": "string"}},
++        "prompt_id": {"type": "string", "pattern": "^[a-z]+(/[a-z]+)*$"},
++        "note": {"type": "string"},
++        "rows": {
++            "type": "array",
++            "items": {"type": "object", "properties": {"record_id": {"type": "string"}}},
++        },
++    }
++}
++
++
++@pytest.mark.parametrize(
++    "value", ["", ".", "..", "../", "%2e%2e%2f", "a/b", "a?b", "a#b", "x y", "a\\b", "a\n"]
++)
++def test_route_value_must_be_one_identifier(value: str) -> None:
++    for args, field in (
++        ({"record_id": value}, "record_id"),
++        ({"job_ids": ["job_1", value]}, "job_ids"),
++        ({"rows": [{"record_id": value}]}, "rows.record_id"),
++    ):
++        assert identifiers.strange(SCHEMA, args).startswith(field + ":")
++    assert identifiers.strange(SCHEMA, {"note": value}) == ""
++
++
++def test_references_text_and_product_namespaces_remain_usable() -> None:
++    for item in ("job_123", "scope:abc", "شیراز", "a.b", "2026-12-27"):
++        assert identifiers.strange(SCHEMA, {"record_id": item, "job_ids": [item]}) == ""
++    assert identifiers.strange(SCHEMA, {"prompt_id": "hire/offer"}) == ""
++    assert identifiers.strange(SCHEMA, {"prompt_id": "../offer"}).startswith("prompt_id:")
++    assert identifiers.strange(SCHEMA, {"job_ids": None}) == ""
++
++
++@pytest.mark.anyio
++@pytest.mark.parametrize("edited", [False, True])
++async def test_refuse_before_approval_or_token_issuance(edited: bool) -> None:
++    # Initialize service imports in the same order as the deployed application.
++    from resana_core import main
++    from resana_core.mcp.gateway import Gateway, Outcome, Principal, ToolSpec
++
++    assert callable(main.create_app)
++    spec = ToolSpec("vaght.review", "vaght", "review", "Review", SCHEMA, {}, "critical")
++    principal = Principal("usr_test", "org_test", "assistant", "client_test")
++    bad = {"record_id": "a/b"}
++    correct = {"record_id": "record_test"}
++    earlier = SimpleNamespace(status="decided_approved")
++    approved = SimpleNamespace(payload=correct, edited_payload=bad)
++    gateway: Any = SimpleNamespace(
++        rt=SimpleNamespace(settings=SimpleNamespace()),
++        _approved_direct=AsyncMock(return_value=(approved, earlier)),
++        _earlier=AsyncMock(return_value=None),
++        _token=AsyncMock(),
++    )
++    result = await Gateway._prepare(
++        gateway, AsyncMock(), principal, spec, correct if edited else bad, None, 0, None
++    )
++    assert isinstance(result, Outcome)
++    assert result.status == "error"
++    assert "record_id" in (result.message or "")
++    assert earlier.status == "decided_approved"
++    gateway._token.assert_not_awaited()
++    if not edited:
++        gateway._approved_direct.assert_not_awaited()
+diff --git a/platform/core/README.md b/platform/core/README.md
+--- a/platform/core/README.md
++++ b/platform/core/README.md
+@@ -141,9 +141,11 @@
+   `setWebhook`, `getUpdates` and a bot accepting replies need a real bot token and are not
+   verified by the test suite.
+ 
++Replace the English placeholders in each `fa` field with the approved Persian translation before registration.
++
+ ```yaml
+ id: kadr                                   # namespace for scopes, events and MCP tools
+-name: { en: Kadr, fa: کادر }
++name: { en: Kadr, fa: 'Persian product name' }
+ public_url: ${KADR_WEB_URL:-http://localhost:3000}
+ api_url: ${KADR_API_URL:-http://kadr-api:8000}
+ mcp: { url: "${KADR_API_URL:-http://kadr-api:8000}/mcp", audience: kadr }
+@@ -152,11 +154,11 @@
+       scopes: [openid, profile, email, offline_access, "kadr.*", core.me:read, core.orgs:write] }
+   - { client_id: kadr-api, grant_types: [client_credentials], scopes: [platform, "kadr.*", core.jobs:write] }
+ roles: [owner, admin, kadr_recruiter, viewer]
+-scopes: [{ name: kadr.jobs:read, agent: true, description: { en: See jobs, fa: دیدن آگهی‌ها } }]
++scopes: [{ name: kadr.jobs:read, agent: true, description: { en: See jobs, fa: 'Persian permission label' } }]
+ events: { publishes: [kadr.job.published, kadr.candidate.hired], consumes: ["core.*"], public_data: [kadr.job.published] }
+ tools: { list_jobs: read, move_application: write, send_offer: outward }
+ plans: [{ id: free, limits: { jobs: 3 } }, { id: pro, limits: { jobs: -1 } }]
+-notifications: { interview_booked: { title: { en: Interview booked, fa: مصاحبه رزرو شد } } }
++notifications: { interview_booked: { title: { en: Interview booked, fa: 'Persian notification title' } } }
+ ```
+ 
+ | Field | Meaning |
