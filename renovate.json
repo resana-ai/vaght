@@ -1,0 +1,26 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver",
+    "docker:pinDigests",
+    ":semanticCommits",
+    ":semanticCommitScope(deps)"
+  ],
+  "timezone": "Asia/Tehran",
+  "schedule": ["before 9am on saturday"],
+  "lockFileMaintenance": { "enabled": true, "schedule": ["before 9am on saturday"] },
+  "prConcurrentLimit": 8,
+  "ignorePaths": ["packages/ui/**", "deploy/helm/resana-service/**"],
+  "packageRules": [
+    { "matchManagers": ["github-actions"], "groupName": "GitHub Actions", "automerge": true },
+    { "matchUpdateTypes": ["patch", "pin", "digest"], "automerge": true },
+    { "matchManagers": ["pep621"], "matchUpdateTypes": ["minor"], "groupName": "Python minor updates" },
+    { "matchManagers": ["npm"], "matchUpdateTypes": ["minor"], "groupName": "JavaScript minor updates" },
+    {
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": ">=7",
+      "description": "TS 7 for the apps; tooling pins 6.0 in .pnpmfile.cjs (ADR 0003)"
+    }
+  ]
+}
