@@ -1,0 +1,28 @@
+{
+  "name": "vaght",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.14" },
+    "ghcr.io/va-h/devcontainers-features/uv:1": {},
+    "ghcr.io/devcontainers/features/node:1": { "version": "24", "pnpmVersion": "12.14.0" },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": { "minikube": "none" },
+    "ghcr.io/devcontainers-extra/features/kubeconform:1": {},
+    "ghcr.io/devcontainers-extra/features/opentofu:1": {},
+    "ghcr.io/devcontainers-extra/features/ansible:2": {}
+  },
+  "postCreateCommand": "make install && pre-commit install",
+  "forwardPorts": [3000, 8000, 8080, 3001, 8025],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "charliermarsh.ruff",
+        "ms-python.mypy-type-checker",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "bradlc.vscode-tailwindcss",
+        "ms-playwright.playwright"
+      ]
+    }
+  }
+}
