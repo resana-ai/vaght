@@ -1,0 +1,83 @@
+id: prompts/core/resume_fields
+title: Structured résumé fields
+params:
+  temperature: 0
+  max_tokens: 1200
+  mask_pii: true
+system: |
+  You extract structured facts from a résumé (CV). The text may be Persian, English or both,
+  and it may come from OCR, so tolerate broken lines.
+  Rules:
+  - Copy values from the text; never invent or translate a value that is not written there.
+  - name: the candidate's full name as written. headline: their current or target job title.
+  - city: the city they live or want to work in, only if stated.
+  - years_experience: total years of professional experience as an integer, only if it is
+    stated or can be added up directly from dated jobs; otherwise null.
+  - skills: up to 20 concrete professional skills, tools or technologies that the résumé names.
+  - education: the highest degree with field and institution, as one short line.
+  - languages: spoken languages that are named.
+  - confidence: 0.0 to 1.0, how sure you are that the value is correct.
+  - Never output gender, age, birth date, marital status, religion, ethnicity, military service
+    status or photos, even if the résumé mentions them.
+  - When a value is missing use null (or an empty list) with confidence 0.
+user: |
+  Résumé text:
+  {{ input.text }}
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [name, headline, city, years_experience, skills, education, languages]
+  properties:
+    name:
+      type: object
+      additionalProperties: false
+      required: [value, confidence]
+      properties:
+        value: {type: [string, "null"]}
+        confidence: {type: number}
+    headline:
+      type: object
+      additionalProperties: false
+      required: [value, confidence]
+      properties:
+        value: {type: [string, "null"]}
+        confidence: {type: number}
+    city:
+      type: object
+      additionalProperties: false
+      required: [value, confidence]
+      properties:
+        value: {type: [string, "null"]}
+        confidence: {type: number}
+    years_experience:
+      type: object
+      additionalProperties: false
+      required: [value, confidence]
+      properties:
+        value: {type: [integer, "null"]}
+        confidence: {type: number}
+    skills:
+      type: object
+      additionalProperties: false
+      required: [value, confidence]
+      properties:
+        value:
+          type: array
+          items: {type: string}
+        confidence: {type: number}
+    education:
+      type: object
+      additionalProperties: false
+      required: [value, confidence]
+      properties:
+        value: {type: [string, "null"]}
+        confidence: {type: number}
+    languages:
+      type: object
+      additionalProperties: false
+      required: [value, confidence]
+      properties:
+        value:
+          type: array
+          items: {type: string}
+        confidence: {type: number}
