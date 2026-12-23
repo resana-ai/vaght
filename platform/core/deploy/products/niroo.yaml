@@ -1,0 +1,61 @@
+# Niroo: hiring for small businesses, run by an AI agent over messengers.
+id: niroo
+name: { en: Niroo, fa: نیرو }
+summary:
+  en: Hiring for small businesses — an agent writes the ad, sources, screens and shortlists over messengers.
+  fa: استخدام برای کسب‌وکارهای کوچک — دستیار آگهی می‌نویسد، جذب می‌کند، غربال می‌کند و فهرست کوتاه می‌دهد.
+public_url: ${NIROO_PUBLIC_URL:-http://localhost:8080}
+api_url: ${NIROO_API_URL:-http://niroo-api:8001}
+mcp:
+  url: ${NIROO_API_URL:-http://niroo-api:8001}/mcp
+  audience: niroo
+oidc_clients:
+  - client_id: niroo-web
+    name: Niroo
+    type: confidential
+    grant_types: [authorization_code, refresh_token]
+    secret_env: NIROO_WEB_CLIENT_SECRET
+    dev_secret: dev-web-secret
+    redirect_uris: ["${NIROO_PUBLIC_URL:-http://localhost:8080}/auth/callback"]
+    post_logout_redirect_uris: ["${NIROO_PUBLIC_URL:-http://localhost:8080}", "${NIROO_PUBLIC_URL:-http://localhost:8080}/login"]
+    scopes: [openid, profile, phone, email, offline_access, "niroo.*", core.me:read, core.orgs:write, core.billing:read, core.products:read, core.notifications:read, core.files:write, core.documents:use, core.ai:use, core.approvals:write, core.agents:write, core.sandboxes:write, core.jobs:read, core.reference:read, core.admin]
+  - { client_id: niroo-api, dev_secret: dev-secret, name: Niroo API, grant_types: [client_credentials], audience: [resana-platform, niroo-internal], scopes: [platform, niroo.internal, core.otp:write, core.grants:write, core.dsr:write, core.billing:write, core.products:write, core.messages:write, core.files:write, core.documents:use, core.ai:use, core.ai:write, core.approvals:write, core.agents:write, core.sandboxes:write, core.connectors:use, core.jobs:read, core.reference:read] }
+  - { client_id: niroo-agent, dev_secret: dev-secret, name: Niroo agent, actor: agent, grant_types: [client_credentials], audience: [resana-platform, niroo-internal], scopes: [platform, niroo.internal, core.otp:write, core.grants:write, core.dsr:write, core.billing:write, core.products:write, core.messages:write, core.files:write, core.documents:use, core.ai:use, core.ai:write, core.approvals:write, core.agents:write, core.sandboxes:write, core.connectors:use, core.jobs:read, core.reference:read] }
+  - { client_id: niroo-chat, dev_secret: dev-secret, name: Niroo chat, grant_types: [client_credentials], audience: [resana-platform, niroo-internal], scopes: [platform, niroo.internal, core.otp:write, core.grants:write, core.dsr:write, core.billing:write, core.products:write, core.messages:write, core.files:write, core.documents:use, core.ai:use, core.ai:write, core.approvals:write, core.agents:write, core.sandboxes:write, core.connectors:use, core.jobs:read, core.reference:read] }
+  - { client_id: niroo-sourcing, dev_secret: dev-secret, name: Niroo sourcing, grant_types: [client_credentials], audience: [resana-platform, niroo-internal], scopes: [platform, niroo.internal, core.otp:write, core.grants:write, core.dsr:write, core.billing:write, core.products:write, core.messages:write, core.files:write, core.documents:use, core.ai:use, core.ai:write, core.approvals:write, core.agents:write, core.sandboxes:write, core.connectors:use, core.jobs:read, core.reference:read] }
+roles: [owner, admin, member]
+scopes:
+  - niroo.internal
+  - { name: niroo.hires:read, agent: true, description: { en: See hires, fa: دیدن استخدام‌ها } }
+  - { name: niroo.hires:write, agent: true, description: { en: Start and change hires, fa: شروع و تغییر استخدام } }
+  - { name: niroo.candidates:read, agent: true, description: { en: See candidates, fa: دیدن کاندیدها } }
+  - { name: niroo.candidates:write, description: { en: Update candidates, fa: به‌روزرسانی کاندیدها } }
+  - { name: niroo.decisions:write, description: { en: Decide on candidates, fa: تصمیم درباره‌ی کاندیدها } }
+  - { name: niroo.interviews:read, agent: true, description: { en: See interviews, fa: دیدن مصاحبه‌ها } }
+  - { name: niroo.interviews:write, description: { en: Schedule interviews, fa: برنامه‌ریزی مصاحبه } }
+  - { name: niroo.approvals:write, description: { en: Approve the agent's actions, fa: تأیید کارهای دستیار } }
+  - { name: niroo.settings:read, description: { en: See settings, fa: دیدن تنظیمات } }
+  - { name: niroo.settings:write, description: { en: Change settings, fa: تغییر تنظیمات } }
+  - { name: niroo.billing:write, description: { en: Pay for hires, fa: پرداخت هزینه‌ی استخدام } }
+  - { name: niroo.exports:write, description: { en: Export data, fa: خروجی گرفتن } }
+events:
+  publishes:
+    - niroo.job.published
+    - niroo.hire.started
+    - niroo.hire.completed
+    - niroo.shortlist.ready
+    - niroo.candidate.status_changed
+  public_data: [niroo.job.published]
+  consumes:
+    - core.approval.decided
+    - core.consent.revoked
+    - core.contact.unsubscribed
+    - core.dsr.requested
+    - core.entitlement.changed
+    - core.job.published
+    - core.user.deleted
+tools:
+  list_hires: read
+  get_shortlist: read
+  ask_niroo: write
+  set_shortlist_choice: write

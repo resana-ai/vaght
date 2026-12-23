@@ -1,0 +1,348 @@
+# Fori in the Resana registry (docs/design/core-v2.md in resana-core): Core loads this file from
+# CORE_PRODUCT_MANIFESTS and derives the OIDC clients, scopes, event routing, MCP gateway entry,
+# tool classes, plans and quotas from it. ${VAR:-default} is filled from Core's environment.
+id: fori
+name: { en: Fori, fa: فوری }
+summary:
+  en: Frontline hiring for branches — openings, interview slots, one-tap applications and offers.
+  fa: استخدام سریع نیروی صف برای شعبه‌ها — موقعیت، نوبت مصاحبه، درخواست سریع و پیشنهاد کار.
+public_url: ${FORI_WEB_URL:-http://localhost:3000}
+api_url: ${FORI_API_URL:-http://api:8000}
+mcp:
+  url: ${FORI_API_URL:-http://api:8000}/mcp
+  audience: fori
+oidc_clients:
+  - client_id: fori
+    name: Fori manager
+    type: public
+    redirect_uris: ["${FORI_WEB_URL:-http://localhost:3000}/api/auth/callback"]
+    post_logout_redirect_uris: ["${FORI_WEB_URL:-http://localhost:3000}"]
+    # The manager calls only Fori's API. The core scopes are what a person does in Resana around
+    # Fori with this client's token (their account, their organisation and its products, the
+    # notification bell, deciding an agent's approval); core.admin only for staff who name it.
+    scopes:
+      [
+        openid,
+        profile,
+        email,
+        offline_access,
+        "fori.*",
+        core.me:write,
+        core.orgs:write,
+        core.notifications:read,
+        core.approvals:write,
+        core.admin,
+      ]
+  # The core scopes cover every Platform API route Fori calls and nothing more
+  # (tests/unit/test_core_scopes.py checks both against Core's route table).
+  # kadr.transfers:write: a five-minute token for Kadr's API, which Kadr's manifest accepts from
+  # Fori (accepts_from), for the hand-over (contracts/kadr)
+  - client_id: fori-api
+    name: Fori API
+    grant_types: [client_credentials]
+    scopes:
+      [
+        platform,
+        "fori.*",
+        kadr.transfers:write,
+        core.people:read,
+        core.orgs:read,
+        core.authz:write,
+        core.otp:write,
+        core.grants:write,
+        core.dsr:write,
+        core.billing:write,
+        core.notifications:write,
+        core.messages:write,
+        core.files:write,
+        core.documents:use,
+        core.ai:use,
+        core.approvals:read,
+        core.connections:read,
+        core.connectors:use,
+        core.webhooks:write,
+        core.jobs:write,
+        core.applications:read,
+        core.hires:write,
+      ]
+  - client_id: fori-bot
+    name: Fori messenger bot
+    grant_types: [client_credentials]
+    scopes: [fori.public:bot]
+roles: [owner, admin, recruiter, hiring_manager, interviewer, viewer]
+scopes:
+  - { name: fori.profile:read, agent: true, description: { en: See your Fori profile, fa: دیدن نمایه‌ی فوری } }
+  - { name: fori.branches:read, agent: true, description: { en: See branches, fa: دیدن شعبه‌ها } }
+  - { name: fori.branches:write, description: { en: Manage branches, fa: مدیریت شعبه‌ها } }
+  - { name: fori.requisitions:read, agent: true, description: { en: See requisitions, fa: دیدن نیازمندی‌ها } }
+  - { name: fori.requisitions:write, agent: true, description: { en: Create requisitions, fa: ثبت نیازمندی } }
+  - { name: fori.openings:read, agent: true, description: { en: See openings, fa: دیدن آگهی‌ها } }
+  - { name: fori.publications:write, agent: true, description: { en: Publish openings, fa: انتشار آگهی‌ها } }
+  - { name: fori.slots:read, agent: true, description: { en: See interview slots, fa: دیدن نوبت‌های مصاحبه } }
+  - { name: fori.slots:write, agent: true, description: { en: Book interview slots, fa: رزرو نوبت مصاحبه } }
+  - { name: fori.applications:read, agent: true, description: { en: See applications, fa: دیدن درخواست‌ها } }
+  - {
+      name: fori.applications:write,
+      agent: true,
+      description: { en: Screen and move applications, fa: غربال و جابه‌جایی درخواست‌ها },
+    }
+  - { name: fori.decisions:write, description: { en: Decide on applicants, fa: تصمیم درباره‌ی متقاضی } }
+  - {
+      name: fori.offers:write,
+      agent: true,
+      description: { en: Draft and send offers, fa: پیش‌نویس و ارسال پیشنهاد کار },
+    }
+  - { name: fori.hires:read, accepts_from: [moaref], description: { en: See hires, fa: دیدن استخدام‌شده‌ها } }
+  - { name: fori.referrals:write, description: { en: Refer people, fa: معرفی افراد } }
+  - { name: fori.reports:read, agent: true, description: { en: See reports, fa: دیدن گزارش‌ها } }
+  - { name: fori.exports:read, description: { en: Export data, fa: خروجی گرفتن } }
+  - { name: fori.settings:read, description: { en: See settings, fa: دیدن تنظیمات } }
+  - { name: fori.settings:write, description: { en: Change settings, fa: تغییر تنظیمات } }
+  - { name: fori.webhooks:write, description: { en: Manage webhooks, fa: مدیریت وبهوک‌ها } }
+  - {
+      name: fori.ops:write,
+      staff_only: true,
+      description: { en: Operate Fori (Resana staff only), fa: عملیات فوری (فقط کارکنان رسانا) },
+    }
+  - {
+      name: fori.public:bot,
+      description: { en: Messenger bot access to public flows, fa: دسترسی ربات پیام‌رسان به بخش عمومی },
+    }
+events:
+  publishes:
+    - fori.job.published
+    - fori.job.closed
+    - fori.application.received
+    - fori.application.status_changed
+    - fori.interview.booked
+    - fori.candidate.hired
+    - fori.candidate.started
+    - fori.agent_action.decided
+    - fori.voice_screening.requested
+  public_data: [fori.job.published]
+  consumes:
+    - core.dsr.requested
+    - core.consent.revoked
+    - core.user.deleted
+    - core.member.removed
+    - core.org.closed
+    - core.product.installed
+    - core.product.uninstalled
+    - core.message.failed
+    - core.message.delivered
+    - core.message.received
+    - core.contact.unsubscribed
+    - core.file.scanned
+    - core.document.parsed
+    - core.document.rendered
+    - core.job.published
+    - core.job.closed
+    - core.application.created
+    - core.application.status_changed
+    - core.application.withdrawn
+    - core.entitlement.changed
+    - core.connection.failed
+    - core.connection.revoked
+    - core.ai.budget_exceeded
+    - core.realtime.screening.completed
+    - pazira.onboarding.completed
+# MCP tools at mcp.url, published by the gateway as fori.<tool>. outward and critical tools never act
+# on their own: they create an approval and Fori acts after a person's decision.
+tools:
+  list_branch_openings: read
+  list_slots: read
+  get_branch_funnel: read
+  list_applications: read
+  get_application: read
+  list_offers: read
+  get_agent_action: read
+  create_opening: write
+  screen_applications: write
+  publish_opening: outward
+  book_interviews: outward
+  request_voice_screening: outward
+  propose_kadr_transfer: outward
+  send_offer: critical
+  record_start: critical
+agents: []
+# Quotas (spec §3 "سهمیه‌ها و محدودیت‌ها", §12 pricing). A count a plan sets to null has no cap
+# and GET /entitlements writes it as unlimited_limit (-1); flags are 0 or 1.
+unlimited_limit: -1
+limits:
+  active_branches: { en: Active branches, fa: شعبه‌ی فعال, kind: count, unit: active_branch }
+  open_requisitions: { en: Open requisitions, fa: نیازمندی باز همزمان, kind: count }
+  sms_included: { en: Included SMS, fa: پیامک شامل, kind: count, unit: sms }
+  region_manager: { en: Region managers, fa: نقش مدیر منطقه, kind: flag }
+  rules_report: { en: Rules and fairness report, fa: گزارش اثر قواعد و انصاف, kind: flag }
+  custom_templates: { en: Custom templates, fa: قالب‌های اختصاصی, kind: flag }
+  api: { en: API with service tokens, fa: API با توکن سرویس, kind: flag }
+  mcp: { en: MCP tools for agents, fa: ابزارهای MCP برای ایجنت‌ها, kind: flag }
+  webhooks: { en: Webhooks, fa: وبهوک, kind: flag }
+  sms_wallet: { en: SMS wallet, fa: کیف‌پول پیامک, kind: flag }
+plans:
+  - id: fori-trial
+    name_en: Trial
+    name_fa: آزمایشی
+    description_en: 30 days, up to 3 branches, 1 open requisition, 300 SMS.
+    description_fa: ۳۰ روز، تا ۳ شعبه، ۱ نیازمندی باز، ۳۰۰ پیامک.
+    price_month_irr: 0
+    default: true
+    limits:
+      {
+        active_branches: 3,
+        open_requisitions: 1,
+        sms_included: 300,
+        region_manager: 0,
+        rules_report: 0,
+        custom_templates: 0,
+        api: 0,
+        mcp: 0,
+        webhooks: 0,
+        sms_wallet: 0,
+      }
+  - id: fori-branch
+    name_en: Branch
+    name_fa: شعبه
+    description_en: Per active branch and month (billed for at least 3); 400 SMS per active branch.
+    description_fa: به ازای هر شعبه‌ی فعال در ماه (حداقل ۳ شعبه)؛ ۴۰۰ پیامک برای هر شعبه‌ی فعال.
+    price_month_irr: 7900000
+    limits:
+      {
+        active_branches: null,
+        open_requisitions: 20,
+        sms_included: 400,
+        region_manager: 0,
+        rules_report: 0,
+        custom_templates: 0,
+        api: 0,
+        mcp: 0,
+        webhooks: 0,
+        sms_wallet: 1,
+      }
+  - id: fori-chain
+    name_en: Chain
+    name_fa: زنجیره
+    description_en: Per active branch and month from 20 branches; region managers, rules report, custom templates, API and MCP.
+    description_fa: به ازای هر شعبه‌ی فعال در ماه از ۲۰ شعبه؛ مدیر منطقه، گزارش قواعد، قالب اختصاصی، API و MCP.
+    price_month_irr: 5900000
+    limits:
+      {
+        active_branches: null,
+        open_requisitions: 100,
+        sms_included: 400,
+        region_manager: 1,
+        rules_report: 1,
+        custom_templates: 1,
+        api: 1,
+        mcp: 1,
+        webhooks: 1,
+        sms_wallet: 1,
+      }
+  - id: fori-enterprise
+    name_en: Enterprise
+    name_fa: سازمانی
+    description_en: Contract pricing from 100 branches, SLA and dedicated support.
+    description_fa: قیمت قراردادی از ۱۰۰ شعبه، SLA و پشتیبانی اختصاصی.
+    price_month_irr: 0
+    public: false
+    limits:
+      {
+        active_branches: null,
+        open_requisitions: null,
+        sms_included: null,
+        region_manager: 1,
+        rules_report: 1,
+        custom_templates: 1,
+        api: 1,
+        mcp: 1,
+        webhooks: 1,
+        sms_wallet: 1,
+      }
+# Staff notices (POST /notifications with template fori.<name>): Core stores the in-app notice in
+# the person's language; {{ name }} reads the call's data, which carries ids only (spec §9).
+notifications:
+  review_requested:
+    title: { fa: درخواست بازبینی تصمیم رسید, en: A decision review was requested }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/applications/{{ application_id }}"
+  review_escalated:
+    title: { fa: بازبینی تصمیم دیر شده است, en: A decision review is overdue }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/tasks"
+  inbox_message:
+    title: { fa: پیام تازه از متقاضی, en: New message from an applicant }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/inbox/{{ thread_id }}"
+  inbox_escalated:
+    title: { fa: پیام متقاضی بی‌پاسخ مانده است, en: An applicant's message is waiting }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/inbox/{{ thread_id }}"
+  abuse_reported:
+    title: { fa: گزارش تخلف برای یک آگهی, en: An ad was reported }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/requisitions"
+  fairness_alert:
+    title: { fa: هشدار انصاف در غربالگری, en: Screening fairness alert }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/reports"
+  morning_digest:
+    title: { fa: خلاصهٔ امروز شعبه, en: Today at your branch }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/today"
+  weekly_report:
+    title: { fa: گزارش هفتگی استخدام, en: Weekly hiring report }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/reports"
+  start_day:
+    title: { fa: امروز روز اول کار است, en: A new hire starts today }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/offers"
+  offer_accepted:
+    title: { fa: پیشنهاد کار پذیرفته شد, en: A job offer was accepted }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/offers"
+  offer_declined:
+    title: { fa: پیشنهاد کار رد شد, en: A job offer was declined }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/offers"
+  offer_expired:
+    title: { fa: مهلت پیشنهاد کار گذشت, en: A job offer expired }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/offers"
+  opening_suspended:
+    title: { fa: آگهی متوقف شد, en: An opening was suspended }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/requisitions"
+  opening_unsuspended:
+    title: { fa: آگهی دوباره فعال شد, en: An opening is live again }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/requisitions"
+  publication_failed:
+    title: { fa: انتشار آگهی ناموفق بود, en: Publishing an ad failed }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/requisitions"
+  booking_cancelled_late:
+    title: { fa: نوبت مصاحبه دیر لغو شد, en: An interview was cancelled late }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/today/{{ slot_id }}"
+  post_guided_overdue:
+    title: { fa: انتشار راهنمایی‌شده عقب افتاده است, en: A guided post is overdue }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/tasks"
+  remove_guided_overdue:
+    title: { fa: برداشتن آگهی راهنمایی‌شده عقب افتاده است, en: Taking down a guided post is overdue }
+    link: "${FORI_MANAGER_URL:-http://localhost:3001}/tasks"
+# Printables (POST /documents/render with template fori.<name>): sandboxed, autoescaped Jinja HTML
+# that Core turns into a PDF. The poster's SVG is Fori's own QR drawing.
+documents:
+  offer_letter:
+    title: { fa: پیشنهاد همکاری, en: Job offer }
+    html: |
+      <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><style>
+      body { font-family: Vazirmatn, Tahoma, sans-serif; } dt { font-weight: bold; }
+      footer { margin-top: 10mm; font-size: 9pt; color: #5a5a66; }
+      </style></head><body><h1>پیشنهاد همکاری</h1><dl>
+      <dt>سمت</dt><dd>{{ role_title }}</dd><dt>شعبه</dt><dd>{{ branch }}</dd>
+      <dt>شیفت</dt><dd>{{ shift_label }}</dd><dt>شروع کار</dt><dd>{{ start_display }}</dd>
+      <dt>نوع قرارداد</dt><dd>{{ contract_type }}</dd><dt>حقوق</dt><dd>{{ pay }}</dd></dl>
+      <footer>فوری هرگز از شما پول یا اطلاعات کارت بانکی نمی‌خواهد.</footer></body></html>
+  attendance_list:
+    title: { fa: فهرست حضور, en: Attendance list }
+    html: |
+      <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><style>
+      body { font-family: Vazirmatn, Tahoma, sans-serif; } table { width: 100%; border-collapse: collapse; }
+      th, td { border: 1px solid #c9c9d1; padding: 3mm; text-align: right; }
+      </style></head><body><h1>فهرست حضور — {{ branch }}</h1><p>{{ slot }}</p>
+      <table><thead><tr><th>نام</th><th>تلفن</th><th>تأیید</th><th>حضور</th></tr></thead><tbody>
+      {% for row in rows %}<tr><td>{{ row.name }}</td><td dir="ltr">{{ row.phone }}</td>
+      <td>{{ row.confirmation }}</td><td></td></tr>{% endfor %}
+      </tbody></table></body></html>
+  poster:
+    title: { fa: پوستر استخدام, en: Hiring poster }
+    html: |
+      <!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><style>
+      body { text-align: center; } svg { width: 120mm; height: 120mm; }
+      </style></head><body>{{ svg | safe }}</body></html>

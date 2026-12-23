@@ -1,0 +1,73 @@
+# Ahanroba: talent pools, sourcing missions and outreach campaigns.
+id: ahanroba
+name: { en: Ahanroba, fa: آهنربا }
+summary:
+  en: Talent pools, sourcing missions and outreach campaigns across the Resana network.
+  fa: استخر استعداد، مأموریت جذب و کارزار ارتباط با استعدادها در شبکه‌ی رسانا.
+public_url: ${AHANROBA_WEB_URL:-http://localhost:3000}
+api_url: ${AHANROBA_API_URL:-http://ahanroba-api:8000}
+mcp:
+  url: ${AHANROBA_API_URL:-http://ahanroba-api:8000}/mcp
+  audience: ahanroba
+oidc_clients:
+  - client_id: ahanroba-web
+    name: آهنربا · Ahanroba
+    type: public
+    grant_types: [authorization_code, refresh_token]
+    redirect_uris: ["${AHANROBA_WEB_URL:-http://localhost:3000}/bff/auth/callback"]
+    post_logout_redirect_uris: ["${AHANROBA_WEB_URL:-http://localhost:3000}/bff/auth/signed-out"]
+    audience: [ahanroba, resana-platform]
+    scopes: [openid, profile, email, offline_access, "ahanroba.*", core.me:read, core.orgs:write, core.authz:read, core.billing:read, core.products:read, core.notifications:read, core.files:write, core.documents:use, core.ai:use, core.approvals:write, core.agents:write, core.connections:read, core.admin]
+  - { client_id: ahanroba-api, name: Ahanroba API, grant_types: [client_credentials], audience: [resana-platform, ahanroba-internal], scopes: [platform, ahanroba.internal, core.orgs:read, core.authz:read, core.otp:write, core.dsr:write, core.billing:write, core.products:write, core.notifications:write, core.messages:write, core.files:write, core.documents:use, core.ai:use, core.approvals:write, core.agents:write, core.connections:read, core.outreach:write, core.talent:read, core.audit:write] }
+  - { client_id: ahanroba-search, name: Ahanroba search, grant_types: [client_credentials], audience: [resana-platform, ahanroba-internal], scopes: [platform, ahanroba.internal, core.orgs:read, core.authz:read, core.otp:write, core.dsr:write, core.billing:write, core.products:write, core.notifications:write, core.messages:write, core.files:write, core.documents:use, core.ai:use, core.approvals:write, core.agents:write, core.connections:read, core.outreach:write, core.talent:read, core.audit:write] }
+  - { client_id: ahanroba-import, name: Ahanroba import worker, grant_types: [client_credentials], audience: [resana-platform, ahanroba-internal], scopes: [platform, ahanroba.internal, core.orgs:read, core.authz:read, core.otp:write, core.dsr:write, core.billing:write, core.products:write, core.notifications:write, core.messages:write, core.files:write, core.documents:use, core.ai:use, core.approvals:write, core.agents:write, core.connections:read, core.outreach:write, core.talent:read, core.audit:write] }
+  - { client_id: ahanroba-agent, name: Ahanroba sourcing agent, actor: agent, grant_types: [client_credentials], audience: [resana-platform, ahanroba-internal], scopes: [platform, ahanroba.internal, core.orgs:read, core.authz:read, core.otp:write, core.dsr:write, core.billing:write, core.products:write, core.notifications:write, core.messages:write, core.files:write, core.documents:use, core.ai:use, core.approvals:write, core.agents:write, core.connections:read, core.outreach:write, core.talent:read, core.audit:write] }
+roles: [owner, admin, recruiter, sourcer, viewer]
+scopes:
+  - ahanroba.internal
+  - { name: ahanroba.talent:read, agent: true, description: { en: See talent records, fa: دیدن پرونده‌ی استعدادها } }
+  - { name: ahanroba.talent:write, description: { en: Edit talent records, fa: ویرایش پرونده‌ی استعدادها } }
+  - { name: ahanroba.contacts:read, description: { en: See contact details, fa: دیدن اطلاعات تماس } }
+  - { name: ahanroba.imports:write, description: { en: Import talent, fa: ورود استعدادها } }
+  - { name: ahanroba.search:read, agent: true, description: { en: Search talent, fa: جست‌وجوی استعداد } }
+  - { name: ahanroba.network:write, description: { en: Contact people on the Resana network, fa: درخواست تماس در شبکه‌ی رسانا } }
+  - { name: ahanroba.pools:read, agent: true, description: { en: See talent pools, fa: دیدن استخرها } }
+  - { name: ahanroba.pools:write, agent: true, description: { en: Manage talent pools, fa: مدیریت استخرها } }
+  - { name: ahanroba.campaigns:read, agent: true, description: { en: See campaigns, fa: دیدن کارزارها } }
+  - { name: ahanroba.campaigns:write, description: { en: Run campaigns, fa: اجرای کارزارها } }
+  - { name: ahanroba.inbox:read, description: { en: Read replies, fa: خواندن پاسخ‌ها } }
+  - { name: ahanroba.inbox:write, description: { en: Answer replies, fa: پاسخ به پیام‌ها } }
+  - { name: ahanroba.missions:read, agent: true, description: { en: See sourcing missions, fa: دیدن مأموریت‌های جذب } }
+  - { name: ahanroba.missions:write, agent: true, description: { en: Start sourcing missions, fa: شروع مأموریت جذب } }
+  - { name: ahanroba.compliance:read, description: { en: See compliance records, fa: دیدن سوابق انطباق } }
+  - { name: ahanroba.compliance:write, description: { en: Handle opt-outs and data requests, fa: رسیدگی به انصراف و درخواست داده } }
+  - { name: ahanroba.exports:write, description: { en: Export data, fa: خروجی گرفتن از داده‌ها } }
+  - { name: ahanroba.settings:write, description: { en: Change Ahanroba settings, fa: تغییر تنظیمات آهنربا } }
+  - { name: ahanroba.ops:read, staff_only: true, description: { en: See operations, fa: دیدن عملیات } }
+  - { name: ahanroba.ops:write, staff_only: true, description: { en: Run operations, fa: اجرای عملیات } }
+events:
+  publishes:
+    - ahanroba.talent.imported
+    - ahanroba.shortlist.ready
+    - ahanroba.campaign.replied
+    - ahanroba.pool.stage_changed
+  consumes:
+    - core.message.*
+    - core.contact.unsubscribed
+    - core.approval.decided
+    - core.profile.*
+    - core.consent.*
+    - core.dsr.requested
+    - core.org.membership_changed
+    - core.user.deleted
+    - core.entitlement.changed
+    - moaref.referral.submitted
+tools:
+  search_talent: read
+  get_talent: read
+  get_mission_shortlist: read
+  add_to_pool: write
+  set_pool_stage: write
+  log_interaction: write
+  start_sourcing_mission: outward
+  start_campaign: outward

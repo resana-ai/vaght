@@ -1,0 +1,63 @@
+# Pazira: onboarding from signed offer to the end of probation.
+id: pazira
+name: { en: Pazira, fa: پذیرا }
+summary:
+  en: Onboarding — contracts, documents, tasks, check-ins and probation reviews.
+  fa: ورود کارکنان — قرارداد، مدارک، کارها، گفت‌وگوهای دوره‌ای و ارزیابی دوره‌ی آزمایشی.
+public_url: ${PAZIRA_WEB_URL:-http://localhost:3000}
+api_url: ${PAZIRA_API_URL:-http://pazira-api:8000}
+mcp:
+  url: ${PAZIRA_API_URL:-http://pazira-api:8000}/mcp
+  audience: pazira
+oidc_clients:
+  - client_id: pazira
+    name: Pazira
+    type: public
+    redirect_uris: ["${PAZIRA_WEB_URL:-http://localhost:3000}/api/auth/callback"]
+    post_logout_redirect_uris: ["${PAZIRA_WEB_URL:-http://localhost:3000}"]
+    scopes: [openid, profile, email, offline_access, "pazira.*", core.me:read, core.orgs:write, core.authz:read, core.billing:read, core.products:read, core.notifications:read, core.files:write, core.documents:use, core.approvals:write, core.webhooks:write, core.handoffs:write, core.reference:read, core.admin]
+  - client_id: pazira-portal
+    name: Pazira new-hire portal
+    type: public
+    redirect_uris: ["${PAZIRA_PORTAL_URL:-http://localhost:3002/welcome}/api/auth/callback"]
+    post_logout_redirect_uris: ["${PAZIRA_PORTAL_URL:-http://localhost:3002/welcome}"]
+    scopes: [openid, profile, pazira.portal:read, pazira.portal:write, core.me:read]
+  - { client_id: pazira-api, name: Pazira API, grant_types: [client_credentials], scopes: [platform, "pazira.*", core.orgs:read, core.authz:write, core.otp:write, core.grants:write, core.dsr:write, core.billing:write, core.products:write, core.notifications:write, core.messages:write, core.files:write, core.documents:use, core.approvals:write, core.webhooks:write, core.hires:read, core.handoffs:write, core.reference:read] }
+roles: [owner, admin, pazira_admin, pazira_hr, pazira_manager, pazira_buddy, viewer]
+scopes:
+  - { name: pazira.profile:read, agent: true, description: { en: See your Pazira profile, fa: دیدن نمایه‌ی پذیرا } }
+  - { name: pazira.new_hires:read, agent: true, description: { en: See new hires, fa: دیدن نیروهای تازه } }
+  - { name: pazira.new_hires:write, agent: true, description: { en: Start and update onboarding, fa: شروع و به‌روزرسانی ورود } }
+  - { name: pazira.templates:read, description: { en: See templates, fa: دیدن الگوها } }
+  - { name: pazira.templates:write, description: { en: Edit templates, fa: ویرایش الگوها } }
+  - { name: pazira.contracts:read, agent: true, description: { en: See contracts, fa: دیدن قراردادها } }
+  - { name: pazira.contracts:write, description: { en: Send contracts for signature, fa: ارسال قرارداد برای امضا } }
+  - { name: pazira.documents:read, description: { en: See documents, fa: دیدن مدارک } }
+  - { name: pazira.documents:write, description: { en: Review documents, fa: بررسی مدارک } }
+  - { name: pazira.tasks:read, agent: true, description: { en: See onboarding tasks, fa: دیدن کارهای ورود } }
+  - { name: pazira.tasks:write, agent: true, description: { en: Complete onboarding tasks, fa: انجام کارهای ورود } }
+  - { name: pazira.checkins:read, description: { en: See check-ins, fa: دیدن گفت‌وگوهای دوره‌ای } }
+  - { name: pazira.checkins:write, description: { en: Record check-ins, fa: ثبت گفت‌وگوهای دوره‌ای } }
+  - { name: pazira.probation:read, agent: true, description: { en: See probation reviews, fa: دیدن ارزیابی‌های دوره‌ی آزمایشی } }
+  - { name: pazira.probation:write, description: { en: Complete probation reviews, fa: ثبت ارزیابی دوره‌ی آزمایشی } }
+  - { name: pazira.settings:read, description: { en: See settings, fa: دیدن تنظیمات } }
+  - { name: pazira.settings:write, description: { en: Change settings, fa: تغییر تنظیمات } }
+  - { name: pazira.reports:read, agent: true, description: { en: See reports, fa: دیدن گزارش‌ها } }
+  - { name: pazira.portal:read, description: { en: See your onboarding, fa: دیدن روند ورود خودتان } }
+  - { name: pazira.portal:write, description: { en: Complete your onboarding, fa: تکمیل روند ورود خودتان } }
+events:
+  publishes:
+    - pazira.offer.accepted
+    - pazira.contract.signed
+    - pazira.task.assigned
+    - pazira.onboarding.completed
+    - pazira.probation.ended
+    - pazira.new_hire.withdrawn
+  consumes: ["core.*", kadr.candidate.hired, fori.candidate.hired, niroo.candidate.status_changed, niroo.hire.completed]
+tools:
+  get_onboarding_status: read
+  list_onboarding_tasks: read
+  start_onboarding: write
+  complete_onboarding_task: write
+  send_contract_for_signature: outward
+  complete_probation_review: critical

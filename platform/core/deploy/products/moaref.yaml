@@ -1,0 +1,296 @@
+# Moaref's registration with Resana Core v2 (docs/design/core-v2.md "Product manifest").
+# Core reads this file from CORE_PRODUCT_MANIFESTS at start-up (compose mounts it); `${VAR:-default}`
+# is expanded from Core's environment. Tool classes: read | write | outward | critical — outward
+# and critical tools never act without a person's decision (ADR 0016).
+id: moaref
+name: { en: Moaref, fa: معرف }
+summary:
+  en: Employee referrals — programmes, share links, referral tracking, rewards and payroll export.
+  fa: معرفی کارکنان — برنامه‌ها، لینک اشتراک، پیگیری معرفی، پاداش و خروجی حقوق.
+public_url: ${MOAREF_WEB_URL:-http://localhost:3000}
+api_url: ${MOAREF_API_URL:-http://moaref-api:8000}
+mcp:
+  url: ${MOAREF_API_URL:-http://moaref-api:8000}/mcp
+  audience: moaref
+oidc_clients:
+  # the web app: "Sign in with Resana" (BFF authorization-code flow with PKCE). The core.* scopes
+  # are what a person's own token does at Core: their account and phone (core.me), their
+  # organisation, its members and installs (core.orgs), the Resana bell (core.notifications),
+  # deciding an agent's approval and how freely an agent acts (core.approvals, core.agents), and
+  # Resana operations' console (core.admin: staff only, granted only when a request names it).
+  - client_id: moaref
+    name: Moaref
+    type: public
+    redirect_uris: ["${MOAREF_WEB_URL:-http://localhost:3000}/api/auth/callback"]
+    post_logout_redirect_uris: ["${MOAREF_WEB_URL:-http://localhost:3000}"]
+    scopes: [openid, profile, email, offline_access, "moaref.*", core.me:write, core.orgs:write, core.notifications:read, core.approvals:write, core.agents:write, core.admin]
+  # the API, worker, share app and bot calling Core's Platform API (apps/api/…/platform/http.py):
+  # roles and relations (core.authz), people and members (core.people, core.orgs), one-time codes,
+  # consent grants, data requests, plans and usage, notifications, résumé files and their parsing,
+  # applications on Resana's board, agents' policy checks and approvals, customers' webhooks and
+  # Resana's AI layer. fori.hires:read is a five-minute token for Fori's API (Fori's manifest
+  # accepts it from Moaref) to follow hires of referrals.
+  - client_id: moaref-api
+    name: Moaref API
+    grant_types: [client_credentials]
+    scopes: [platform, "moaref.*", fori.hires:read, core.people:read, core.orgs:read, core.authz:write, core.otp:write, core.grants:write, core.dsr:write, core.billing:write, core.notifications:write, core.files:write, core.documents:use, core.applications:write, core.approvals:write, core.webhooks:write, core.ai:use, core.ai:write]
+roles: [owner, admin, moaref_program_admin, moaref_reward_approver, recruiter, hiring_manager, member]
+scopes:
+  - { name: moaref.programs:read, description: { en: See referral programmes, fa: دیدن برنامه‌های معرفی } }
+  - { name: moaref.programs:write, description: { en: Manage referral programmes, fa: مدیریت برنامه‌های معرفی } }
+  - { name: moaref.jobs:read, description: { en: See referable jobs, fa: دیدن موقعیت‌های قابل معرفی } }
+  - { name: moaref.jobs:write, description: { en: Manage referable jobs, fa: مدیریت موقعیت‌ها } }
+  - { name: moaref.campaigns:read, description: { en: See referral campaigns, fa: دیدن کمپین‌های معرفی } }
+  - { name: moaref.campaigns:write, description: { en: Run referral campaigns, fa: اجرای کمپین معرفی } }
+  - { name: moaref.members:read, description: { en: See members, fa: دیدن اعضا } }
+  - { name: moaref.members:write, description: { en: Manage members, fa: مدیریت اعضا } }
+  - { name: moaref.referrals:read, description: { en: See referrals, fa: دیدن معرفی‌ها } }
+  - { name: moaref.referrals:write, description: { en: Review and move referrals, fa: بررسی و جابه‌جایی معرفی‌ها } }
+  - { name: moaref.me:read, description: { en: See your referrals and rewards, fa: دیدن معرفی‌ها و پاداش‌های خودتان } }
+  - { name: moaref.me:write, description: { en: Refer people and share jobs, fa: معرفی افراد و اشتراک آگهی‌ها } }
+  - { name: moaref.rewards:read, description: { en: See rewards, fa: دیدن پاداش‌ها } }
+  - { name: moaref.rewards:write, description: { en: Decide rewards, fa: تصمیم درباره‌ی پاداش‌ها } }
+  - { name: moaref.payroll:read, description: { en: See payroll batches, fa: دیدن دسته‌های حقوق } }
+  - { name: moaref.payroll:write, description: { en: Export payroll batches, fa: خروجی دسته‌ی حقوق } }
+  - { name: moaref.ats:read, description: { en: See sync destinations, fa: دیدن مقصدهای همگام‌سازی } }
+  - { name: moaref.ats:write, description: { en: Manage sync destinations, fa: مدیریت مقصدهای همگام‌سازی } }
+  - { name: moaref.settings:read, description: { en: See settings, fa: دیدن تنظیمات } }
+  - { name: moaref.settings:write, description: { en: Change settings, fa: تغییر تنظیمات } }
+  - { name: moaref.reports:read, description: { en: See reports, fa: دیدن گزارش‌ها } }
+  # Resana operations only: Core grants these to staff accounts and to nobody else
+  - { name: moaref.ops:read, staff_only: true, description: { en: See organisations' referral health (Resana operations), fa: دیدن سلامت معرفی سازمان‌ها (عملیات رسانا) } }
+  - { name: moaref.ops:write, staff_only: true, description: { en: Block abusive links and purge referrals (Resana operations), fa: مسدودکردن لینک‌های مشکوک و حذف معرفی‌ها (عملیات رسانا) } }
+# scopes an agent (Hire Copilot via the MCP gateway) may be delegated; writes stay behind approvals
+agent_scopes:
+  - moaref.programs:read
+  - moaref.jobs:read
+  - moaref.jobs:write
+  - moaref.campaigns:read
+  - moaref.campaigns:write
+  - moaref.members:read
+  - moaref.referrals:read
+  - moaref.referrals:write
+  - moaref.me:read
+  - moaref.me:write
+  - moaref.rewards:read
+  - moaref.rewards:write
+  - moaref.payroll:read
+  - moaref.payroll:write
+  - moaref.reports:read
+events:
+  publishes:
+    - moaref.referral.submitted
+    - moaref.referral.status_changed
+    - moaref.reward.approved
+    - moaref.reward.paid
+    - moaref.payroll_batch.exported
+  consumes:
+    - "core.*"
+    - kadr.application.received
+    - kadr.application.stage_changed
+    - kadr.candidate.hired
+    - kadr.job.published
+    - kadr.job.closed
+    - fori.application.received
+    - fori.application.status_changed
+    - fori.candidate.hired
+    - fori.job.published
+    - fori.job.closed
+    - pazira.probation.ended
+    - pazira.new_hire.withdrawn
+tools:
+  list_referable_jobs: read
+  get_my_referrals: read
+  get_share_link: write
+  list_referrals: read
+  refer_candidate: outward
+status_map:
+  submitted: applied
+  in_review: screen
+  interview: interview
+  offer: offer
+  hired: hired
+  not_selected: rejected
+# A count a plan leaves out or sets to null comes back from GET /entitlements as -1 (unlimited).
+unlimited_limit: -1
+limits:
+  members: { en: Active members, fa: عضو فعال, kind: count, unit: member }
+  programs: { en: Programmes, fa: برنامه, kind: count }
+  open_jobs: { en: Open referable jobs, fa: آگهی باز, kind: count }
+  active_campaigns: { en: Active campaigns, fa: کمپین فعال, kind: count }
+  sms: { en: SMS per month, fa: پیامک در ماه, kind: count, unit: sms }
+  webhooks: { en: Webhook subscriptions, fa: اشتراک وبهوک, kind: count }
+  exports_per_day: { en: Exports per day, fa: خروجی در روز, kind: count }
+  api: { en: API and MCP, fa: API و MCP, kind: flag }
+  reports: { en: Full reports, fa: گزارش کامل, kind: flag }
+  fairness: { en: Fairness report, fa: گزارش انصاف, kind: flag }
+  rewards: { en: Rewards and payroll export, fa: پاداش و خروجی حقوق, kind: flag }
+  campaigns: { en: Campaigns, fa: کمپین, kind: flag }
+  ats_all: { en: Every sync destination, fa: همه‌ی مقصدهای همگام‌سازی, kind: flag }
+# product doc §12 "pricing" and §3 "quotas and limits"; a missing or null count has no cap, a
+# flag is 1 when the plan includes it.
+plans:
+  - id: moaref-free
+    name_fa: رایگان
+    name_en: Free
+    default: true
+    price_month_irr: 0
+    limits: { members: 25, programs: 1, open_jobs: 5, active_campaigns: 0, sms: 50, webhooks: 0, exports_per_day: 5, api: 0, reports: 0, fairness: 0, rewards: 0, campaigns: 0, ats_all: 0 }
+  - id: moaref-growth
+    name_fa: رشد
+    name_en: Growth
+    price_month_irr: 190000
+    limits: { active_campaigns: 10, sms: 500, webhooks: 5, exports_per_day: 50, api: 1, reports: 1, fairness: 1, rewards: 1, campaigns: 1, ats_all: 1 }
+  - id: moaref-per-hire
+    name_fa: پرداخت به ازای نتیجه
+    name_en: Pay per hire
+    price_month_irr: 0
+    limits: { active_campaigns: 10, sms: 500, webhooks: 5, exports_per_day: 50, api: 1, reports: 1, fairness: 1, rewards: 1, campaigns: 1, ats_all: 1 }
+  - id: moaref-enterprise
+    name_fa: سازمانی
+    name_en: Enterprise
+    public: false
+    limits: { webhooks: 20, api: 1, reports: 1, fairness: 1, rewards: 1, campaigns: 1, ats_all: 1 }
+dsr: true
+# Copy of every notification Moaref sends (POST /notifications with `template`); Core renders it
+# in the recipient's language and delivers it in-app, by e-mail, SMS or a bot. {{ name }} reads the
+# call's data; links point into the web app.
+notifications:
+  already_referred:
+    title: { fa: "این فرد قبلاً معرفی شده است", en: "Already referred" }
+    body: { fa: "کسی که معرفی کردید پیش‌تر معرفی شده بود؛ معرفی شما برای بررسی کنار آن ثبت شد.", en: "The person you referred had already been referred; yours was recorded next to it for review." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me/referrals"
+  appeal_decided:
+    title: { fa: "درخواست بازبینی شما بررسی شد", en: "Your appeal was decided" }
+    body: { fa: "نتیجه: {{ decision }}", en: "Decision: {{ decision }}" }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me/referrals"
+  appeal_new:
+    title: { fa: "درخواست بازبینی تازه", en: "New appeal" }
+    body: { fa: "یک معرف درباره‌ی «{{ subject }}» درخواست بازبینی داده است.", en: "A referrer appealed about “{{ subject }}”." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/appeals"
+  ats_test_email:
+    title: { fa: "آزمایش مقصد ایمیلی معرف", en: "Moaref email destination test" }
+    body: { fa: "این پیام آزمایشی است. نمونه‌ی معرفی:\n{{ sample }}", en: "This is a test message. Sample referral:\n{{ sample }}" }
+  # a referral delivered to an organisation whose ATS takes referrals by email
+  ats_referral_email:
+    title: { fa: "معرفی تازه برای «{{ job.title }}»", en: "New referral for “{{ job.title }}”" }
+    body:
+      fa: "{{ candidate.name }} را {{ referrer.name }} ({{ referrer.department or '—' }}) برای «{{ job.title }}» معرفی کرده و خود او هم تأیید کرده است.\nموبایل: {{ candidate.mobile or '—' }}\nایمیل: {{ candidate.email or '—' }}\n{% if candidate.resume_url %}رزومه (تا ۱۵ دقیقه): {{ candidate.resume_url }}\n{% endif %}{% if referral.endorsement %}توصیه‌ی معرف: {{ referral.endorsement }}\n{% endif %}شناسه‌ی معرفی: {{ referral.id }}"
+      en: "{{ referrer.name }} ({{ referrer.department or '—' }}) referred {{ candidate.name }} for “{{ job.title }}”, and the candidate confirmed.\nMobile: {{ candidate.mobile or '—' }}\nEmail: {{ candidate.email or '—' }}\n{% if candidate.resume_url %}Resume (15 minutes): {{ candidate.resume_url }}\n{% endif %}{% if referral.endorsement %}Endorsement: {{ referral.endorsement }}\n{% endif %}Referral id: {{ referral.id }}"
+  ats_withdrawn_email:
+    title: { fa: "یک معرفی پس گرفته شد", en: "A referral was withdrawn" }
+    body:
+      fa: "کاندید معرفی {{ referral_id }}{% if external_ref %} (در سامانه‌ی شما {{ external_ref }}){% endif %} رضایتش را پس گرفت. لطفاً اطلاعات او را از سامانه‌ی استخدام حذف کنید."
+      en: "The candidate of referral {{ referral_id }}{% if external_ref %} ({{ external_ref }} in your system){% endif %} withdrew consent. Please delete their details from your hiring system."
+  bot_reply:
+    title: { fa: "معرف", en: "Moaref" }
+    body: { fa: "{{ out }}", en: "{{ out }}" }
+  campaign_ending:
+    title: { fa: "کمپین معرفی رو به پایان است", en: "A referral campaign is ending" }
+    body: { fa: "تا پایان کمپین فرصت کمی مانده؛ اگر کسی را می‌شناسید، همین حالا معرفی کنید.", en: "The campaign ends soon — if you know someone, refer them now." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me"
+  campaign_started:
+    title: { fa: "کمپین معرفی آغاز شد", en: "A referral campaign started" }
+    body: { fa: "{{ text }}", en: "{{ text }}" }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me"
+  # to the candidate, by SMS (and email), once they confirmed
+  candidate_confirmed:
+    title: { fa: "معرفی شما ثبت شد", en: "Your referral is registered" }
+    body: { fa: "سلام {{ candidate_name }}، معرفی شما برای «{{ job_title }}»{% if company %} در {{ company }}{% endif %} ثبت شد. وضعیت را اینجا ببینید یا رضایتتان را پس بگیرید: {{ status_link }}", en: "Hi {{ candidate_name }}, your referral for “{{ job_title }}”{% if company %} at {{ company }}{% endif %} is registered. Follow it, or withdraw your consent, here: {{ status_link }}" }
+  candidate_invite:
+    title: { fa: "معرفی برای «{{ job_title }}»", en: "Referred for “{{ job_title }}”" }
+    body: { fa: "سلام {{ candidate_name }}، {{ referrer_name }} شما را برای «{{ job_title }}» معرفی کرده است. برای دیدن جزئیات و تأیید: {{ link }}\nاگر مایل نیستید: {{ decline_link }}", en: "Hi {{ candidate_name }}, {{ referrer_name }} referred you for “{{ job_title }}”. See the details and confirm: {{ link }}\nNot interested: {{ decline_link }}" }
+  candidate_reminder:
+    title: { fa: "یادآوری معرفی برای «{{ job_title }}»", en: "Reminder: referral for “{{ job_title }}”" }
+    body: { fa: "معرفی {{ referrer_name }} برای «{{ job_title }}» هنوز منتظر تأیید شماست: {{ link }}", en: "{{ referrer_name }}'s referral for “{{ job_title }}” still waits for you: {{ link }}" }
+  connection_failing:
+    title: { fa: "اتصال همگام‌سازی خطا می‌دهد", en: "A sync destination is failing" }
+    body: { fa: "ارسال معرفی‌ها به مقصد همگام‌سازی چند بار ناموفق بوده است؛ تنظیمات اتصال را بررسی کنید.", en: "Sending referrals to a sync destination failed several times; check the connection." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/settings/ats"
+  credit_decided:
+    title: { fa: "درباره‌ی معرفی تکراری تصمیم گرفته شد", en: "Duplicate referral decided" }
+    body: { fa: "منابع انسانی درباره‌ی اعتبار معرفی تکراری تصمیم گرفت: {{ decision }}", en: "HR decided who gets credit for a duplicate referral: {{ decision }}" }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me/referrals"
+  delivery_failed:
+    title: { fa: "ارسال معرفی ناموفق بود", en: "A referral was not delivered" }
+    body: { fa: "یک معرفی به مقصد همگام‌سازی نرسید؛ دوباره تلاش می‌شود.", en: "A referral did not reach its sync destination; it will be retried." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/referrals/{{ referral_id }}"
+  hiring_stats_reminder:
+    title: { fa: "آمار استخدام {{ period }} را وارد کنید", en: "Enter hiring numbers for {{ period }}" }
+    body: { fa: "برای گزارش سهم معرفی از استخدام، شمار استخدام‌های این ماه را وارد کنید.", en: "Enter this month's hires so the referral share report stays right." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/reports"
+  job_closed:
+    title: { fa: "موقعیت بسته شد", en: "A job was closed" }
+    body: { fa: "موقعیتی که برای آن معرفی کرده بودید بسته شد.", en: "A job you referred someone for has been closed." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me/referrals"
+  member_invite:
+    title: { fa: "دعوت به برنامه‌ی معرفی {{ org_name }}", en: "Join {{ org_name }}'s referral programme" }
+    body: { fa: "سلام {{ name }}، برای پیوستن به برنامه‌ی معرفی کارکنان {{ org_name }}: {{ link }}", en: "Hi {{ name }}, join {{ org_name }}'s employee referral programme: {{ link }}" }
+  member_left_with_reward:
+    title: { fa: "پاداش معرفِ جداشده", en: "Reward of a referrer who left" }
+    body: { fa: "معرفی که از سازمان رفته پاداش در جریان دارد؛ درباره‌ی آن تصمیم بگیرید.", en: "A referrer who left has a reward in progress; decide what happens to it." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/rewards/{{ reward_id }}"
+  new_referral:
+    title: { fa: "معرفی تازه", en: "New referral" }
+    body: { fa: "معرفی تازه‌ای برای «{{ job_title }}» ثبت شد.", en: "A new referral was submitted for “{{ job_title }}”." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/referrals/{{ referral_id }}"
+  payroll_draft:
+    title: { fa: "پیش‌نویس دسته‌ی حقوق {{ period }}", en: "Payroll draft for {{ period }}" }
+    body: { fa: "پاداش‌های تأییدشده‌ی این دوره آماده‌ی دسته‌ی حقوق‌اند.", en: "This period's approved rewards are ready for a payroll batch." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/payroll"
+  payroll_ready:
+    title: { fa: "فایل حقوق آماده است", en: "Payroll file ready" }
+    body: { fa: "خروجی دسته‌ی حقوق آماده‌ی دریافت است.", en: "The payroll batch export is ready to download." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/payroll/{{ batch_id }}"
+  referral_confirmed_referrer:
+    title: { fa: "معرفی شما تأیید شد", en: "Your referral was confirmed" }
+    body: { fa: "{{ candidate_name }} معرفی شما برای «{{ job_title }}» را تأیید کرد.", en: "{{ candidate_name }} confirmed your referral for “{{ job_title }}”." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me/referrals/{{ referral_id }}"
+  referral_not_done:
+    title: { fa: "معرفی کامل نشد", en: "Referral not completed" }
+    body: { fa: "کاندید معرفی را تأیید نکرد (یا مهلتش گذشت)؛ این معرفی بسته شد.", en: "The candidate did not confirm the referral (or the deadline passed), so it was closed." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me/referrals/{{ referral_id }}"
+  referral_status:
+    title: { fa: "وضعیت معرفی شما تغییر کرد", en: "Your referral moved" }
+    body: { fa: "وضعیت تازه: {{ coarse_status }}", en: "New status: {{ coarse_status }}" }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me/referrals/{{ referral_id }}"
+  referral_status_digest:
+    title: { fa: "خلاصه‌ی وضعیت معرفی‌ها", en: "Referral updates" }
+    body: { fa: "{{ updates }} به‌روزرسانی تازه در معرفی‌های شما.", en: "{{ updates }} new updates on your referrals." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me/referrals"
+  reward_approved:
+    title: { fa: "پاداش شما تأیید شد", en: "Your reward was approved" }
+    body: { fa: "پاداش معرفی شما تأیید شد و با حقوق پرداخت می‌شود.", en: "Your referral reward was approved and will be paid with payroll." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me/rewards"
+  reward_eligible:
+    title: { fa: "پاداشی آماده‌ی تأیید است", en: "A reward awaits approval" }
+    body: { fa: "شرایط یک پاداش معرفی کامل شده و منتظر تأیید است.", en: "A referral reward met its conditions and waits for approval." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/rewards/{{ reward_id }}"
+  reward_paid:
+    title: { fa: "پاداش شما پرداخت شد", en: "Your reward was paid" }
+    body: { fa: "پاداش معرفی شما با حقوق {{ period }} پرداخت شد.", en: "Your referral reward was paid with the {{ period }} payroll." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me/rewards"
+  reward_rejected:
+    title: { fa: "درباره‌ی پاداش شما", en: "About your reward" }
+    body: { fa: "پاداش این معرفی تأیید نشد؛ دلیل را در صفحه‌ی پاداش‌ها ببینید.", en: "This referral's reward was not approved; see the reason on your rewards page." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me/rewards"
+  rewards_due:
+    title: { fa: "{{ count }} پاداش سررسید شده", en: "{{ count }} rewards due" }
+    body: { fa: "تا {{ date }} {{ count }} پاداش به تأیید نیاز دارد.", en: "{{ count }} rewards need a decision by {{ date }}." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/rewards/due"
+  stale_referrals:
+    title: { fa: "معرفی‌های منتظر بررسی", en: "Referrals waiting" }
+    body: { fa: "{{ count }} معرفی بیش از مهلت بدون اقدام مانده است.", en: "{{ count }} referrals have waited longer than they should." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/review-queue"
+  stale_weekly:
+    title: { fa: "خلاصه‌ی هفتگی معرفی‌های راکد", en: "Weekly stale referrals" }
+    body: { fa: "این هفته {{ count }} معرفی راکد ماند.", en: "{{ count }} referrals stalled this week." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/review-queue"
+  terms_published:
+    title: { fa: "قوانین برنامه‌ی معرفی به‌روز شد", en: "Referral terms updated" }
+    body: { fa: "نسخه‌ی {{ version }} قوانین منتشر شد.", en: "Version {{ version }} of the terms was published." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/me"
+  unknown_stage:
+    title: { fa: "مرحله‌ی ناشناخته در همگام‌سازی", en: "Unknown stage from a sync destination" }
+    body: { fa: "یک مقصد همگام‌سازی مرحله‌ای فرستاد که نگاشت ندارد؛ نگاشت مراحل را کامل کنید.", en: "A sync destination sent a stage with no mapping; complete the stage map." }
+    link: "${MOAREF_WEB_URL:-http://localhost:3000}/settings/ats"
