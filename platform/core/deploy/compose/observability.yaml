@@ -1,0 +1,170 @@
+# The observability profile: traces, metrics and LLM observability for a Core stack.
+#
+#   CORE_OTEL_ENDPOINT=http://otel-collector:4318 docker compose --profile observability up
+#
+# Every Core role sends OpenTelemetry spans to the collector, which hands them to Tempo (read in
+# Grafana) and to Langfuse (agent runs, model generations, tool calls). Prometheus scrapes each
+# role's /metrics. Prompts and answers are not in the spans unless CORE_AI_TRACE_CONTENT=true, and
+# then only the PII-masked text. A product's compose stack includes this file next to core.yaml.
+#
+#   Grafana   http://localhost:${GRAFANA_PORT:-3000}   (dashboard "Resana Core · AI layer")
+#   Langfuse  http://localhost:${LANGFUSE_PORT:-3001}  (LANGFUSE_ADMIN_EMAIL / LANGFUSE_ADMIN_PASSWORD)
+#   Tempo     http://localhost:${TEMPO_PORT:-3200}     Prometheus http://localhost:${PROMETHEUS_PORT:-9090}
+#
+# The UIs listen on 127.0.0.1 only. The defaults below are for a developer's machine; set every
+# LANGFUSE_* secret when the stack is reachable by anyone else.
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 60
+  start_period: 10s
+
+x-langfuse: &langfuse-env
+  DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD:-langfuse}@langfuse-postgres:5432/langfuse
+  NEXTAUTH_URL: http://localhost:${LANGFUSE_PORT:-3001}
+  SALT: ${LANGFUSE_SALT:-resana-local-dev-salt}
+  ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+  CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-clickhouse}
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_CONNECTION_STRING: redis://valkey:6379/1
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${LANGFUSE_S3_ACCESS_KEY:-langfuse}
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_S3_SECRET_KEY:-langfuse-local-dev}
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+
+services:
+  otel-collector:
+    profiles: [observability]
+    image: ${MIRROR:-docker.io}/otel/opentelemetry-collector-contrib:0.155.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    environment:
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-resana-local-dev}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-resana-local-dev}
+    volumes:
+      - ../observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      tempo: { condition: service_started }
+      langfuse-web: { condition: service_started }
+
+  tempo-init:  # Tempo runs as uid 10001 and its image has no shell, so a busybox hands it the volume
+    profiles: [observability]
+    image: ${MIRROR:-docker.io}/library/busybox:1.37
+    user: root
+    entrypoint: ["chown", "10001:10001", "/var/tempo"]
+    volumes: [tempo:/var/tempo]
+    restart: "no"
+
+  tempo:
+    profiles: [observability]
+    image: ${MIRROR:-docker.io}/grafana/tempo:2.10.0
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ../observability/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo:/var/tempo
+    ports: ["127.0.0.1:${TEMPO_PORT:-3200}:3200"]
+    depends_on:
+      tempo-init: { condition: service_completed_successfully }
+
+  prometheus:
+    profiles: [observability]
+    image: ${MIRROR:-docker.io}/prom/prometheus:v3.11.0
+    volumes:
+      - ../observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+
+  grafana:
+    profiles: [observability]
+    image: ${MIRROR:-docker.io}/grafana/grafana:13.2.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/ai-layer.json
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    depends_on:
+      prometheus: { condition: service_started }
+      tempo: { condition: service_started }
+
+  langfuse-postgres:
+    profiles: [observability]
+    image: ${MIRROR:-docker.io}/library/postgres:18-alpine
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD:-langfuse}
+      POSTGRES_DB: langfuse
+    volumes: [langfuse-pg:/var/lib/postgresql]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"], <<: *health }
+
+  langfuse-clickhouse:
+    profiles: [observability]
+    image: ${MIRROR:-docker.io}/clickhouse/clickhouse-server:26.3  # Langfuse v4 needs 25.12 or later
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-clickhouse}
+    volumes:
+      - langfuse-clickhouse:/var/lib/clickhouse
+      - langfuse-clickhouse-logs:/var/log/clickhouse-server
+    healthcheck: { test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1"], <<: *health }
+
+  langfuse-minio:
+    profiles: [observability]
+    image: ${MIRROR:-docker.io}/pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    entrypoint: ["sh", "-c", "mkdir -p /data/langfuse && exec minio server /data"]
+    environment:
+      MINIO_ROOT_USER: ${LANGFUSE_S3_ACCESS_KEY:-langfuse}
+      MINIO_ROOT_PASSWORD: ${LANGFUSE_S3_SECRET_KEY:-langfuse-local-dev}
+    volumes: [langfuse-minio:/data]
+    healthcheck: { test: ["CMD", "mc", "ready", "local"], <<: *health }
+
+  langfuse-worker:
+    profiles: [observability]
+    image: ${MIRROR:-docker.io}/langfuse/langfuse-worker:4
+    environment: *langfuse-env
+    depends_on:
+      langfuse-postgres: { condition: service_healthy }
+      langfuse-clickhouse: { condition: service_healthy }
+      langfuse-minio: { condition: service_healthy }
+      valkey: { condition: service_healthy, required: false }
+
+  langfuse-web:
+    profiles: [observability]
+    image: ${MIRROR:-docker.io}/langfuse/langfuse:4
+    environment:
+      <<: *langfuse-env
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-resana-local-dev-nextauth}
+      HOSTNAME: 0.0.0.0
+      LANGFUSE_INIT_ORG_ID: resana
+      LANGFUSE_INIT_ORG_NAME: Resana
+      LANGFUSE_INIT_PROJECT_ID: resana-core
+      LANGFUSE_INIT_PROJECT_NAME: Resana Core
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-resana-local-dev}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-resana-local-dev}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_ADMIN_EMAIL:-admin@resana.localhost}
+      LANGFUSE_INIT_USER_NAME: Resana admin
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_ADMIN_PASSWORD:-resana-local-dev}
+    ports: ["127.0.0.1:${LANGFUSE_PORT:-3001}:3000"]
+    depends_on:
+      langfuse-postgres: { condition: service_healthy }
+      langfuse-clickhouse: { condition: service_healthy }
+      langfuse-minio: { condition: service_healthy }
+      valkey: { condition: service_healthy, required: false }
+    healthcheck: { test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/public/health || exit 1"], <<: *health }
+
+volumes:
+  tempo:
+  langfuse-pg:
+  langfuse-clickhouse:
+  langfuse-clickhouse-logs:
+  langfuse-minio:

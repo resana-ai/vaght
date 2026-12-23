@@ -1,0 +1,109 @@
+# Resana Core services for a product's compose stack. Include it from the product's compose file:
+#
+#   include:
+#     - path: platform/core/deploy/compose/core.yaml
+#
+# It expects services named postgres (with a `core` database, see
+# deploy/docker/postgres-init-core.sql), redpanda, valkey, mailpit and minio on the same network;
+# point CORE_* variables elsewhere to use other hosts. Every value below is a documented setting
+# (README, Configuration) and can be overridden from the product's .env.
+x-core: &core
+  image: ${CORE_IMAGE:-resana-core:dev}
+  build:
+    context: ../..
+    dockerfile: Dockerfile
+    args:
+      MIRROR: ${MIRROR:-docker.io}
+    secrets:
+      - { source: core_ca, target: ca }  # the Dockerfile's `--mount=type=secret,id=ca`
+  restart: unless-stopped
+  environment: &core-env
+    CORE_ENV: ${CORE_ENV:-dev}
+    CORE_SECRET_KEY: ${CORE_SECRET_KEY:?set CORE_SECRET_KEY (32+ random characters)}
+    CORE_ISSUER: ${CORE_PUBLIC_URL:-http://localhost:8080}
+    CORE_PUBLIC_URL: ${CORE_PUBLIC_URL:-http://localhost:8080}
+    # file links a product's server asks for with for=service: Core's origin on the compose network
+    CORE_INTERNAL_URL: ${CORE_INTERNAL_URL:-http://core:8080}
+    CORE_DATABASE_URL: ${CORE_DATABASE_URL:-postgresql+asyncpg://core:core@postgres:5432/core}
+    CORE_REDIS_URL: ${CORE_REDIS_URL:-redis://valkey:6379/0}
+    CORE_KAFKA_BOOTSTRAP: ${CORE_KAFKA_BOOTSTRAP:-redpanda:9092}
+    CORE_SMTP_HOST: ${CORE_SMTP_HOST:-mailpit}
+    CORE_SMTP_PORT: ${CORE_SMTP_PORT:-1025}
+    CORE_SMTP_STARTTLS: ${CORE_SMTP_STARTTLS:-false}
+    CORE_MAIL_FROM: ${CORE_MAIL_FROM:-Resana <no-reply@resana.localhost>}
+    # dev/test/e2e: each SMS is a mail to <digits>@sms.localhost, read through Mailpit's API
+    CORE_SMS_PROVIDER: ${CORE_SMS_PROVIDER:-smtp}
+    CORE_SMS_SMTP_DOMAIN: ${CORE_SMS_SMTP_DOMAIN:-sms.localhost}
+    CORE_INBOUND_DOMAIN: ${CORE_INBOUND_DOMAIN:-in.resana.localhost}
+    CORE_STORAGE_BACKEND: ${CORE_STORAGE_BACKEND:-s3}
+    CORE_S3_ENDPOINT: ${CORE_S3_ENDPOINT:-http://minio:9000}
+    CORE_S3_BUCKET: ${CORE_S3_BUCKET:-resana-core}
+    CORE_S3_ACCESS_KEY: ${CORE_S3_ACCESS_KEY:-minioadmin}
+    CORE_S3_SECRET_KEY: ${CORE_S3_SECRET_KEY:-minioadmin}
+    CORE_CLAMD_HOST: ${CORE_CLAMD_HOST:-}
+    CORE_LOG_JSON: ${CORE_LOG_JSON:-false}
+    # traces: http://otel-collector:4318 with the observability profile (observability.yaml)
+    CORE_OTEL_ENDPOINT: ${CORE_OTEL_ENDPOINT:-}
+    CORE_AI_TRACE_CONTENT: ${CORE_AI_TRACE_CONTENT:-false}
+    CORE_LLM_PROVIDERS: ${CORE_LLM_PROVIDERS:-[]}
+    # /mcp checks the Host header; products on the compose network call http://core:8080/mcp.
+    CORE_MCP_ALLOWED_HOSTS: ${CORE_MCP_ALLOWED_HOSTS:-["core"]}
+    OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    SSL_CERT_FILE: ${CORE_SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}
+
+services:
+  core-migrate:
+    <<: *core
+    command: ["migrate"]
+    restart: "no"
+    healthcheck: { disable: true }
+    depends_on:
+      postgres: { condition: service_healthy, required: false }
+
+  core:
+    <<: *core
+    command: ["serve", "--port", "8080"]
+    ports: ["${CORE_PORT:-8080}:8080"]
+    depends_on:
+      core-migrate: { condition: service_completed_successfully }
+      redpanda: { condition: service_healthy, required: false }
+      valkey: { condition: service_healthy, required: false }
+      minio: { condition: service_healthy, required: false }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+
+  core-worker:
+    <<: *core
+    command: ["worker", "--port", "8019"]
+    ports: ["${CORE_INBOUND_SMTP_PORT:-2525}:2525"]
+    environment:
+      <<: *core-env
+      CORE_HEALTH_PORT: "8019"
+    depends_on:
+      core: { condition: service_healthy }
+
+  core-scheduler:
+    <<: *core
+    command: ["scheduler", "--port", "8020"]
+    environment:
+      <<: *core-env
+      CORE_HEALTH_PORT: "8020"
+    depends_on:
+      core: { condition: service_healthy }
+
+  core-agents:
+    <<: *core
+    command: ["agents", "--port", "8029"]
+    environment:
+      <<: *core-env
+      CORE_HEALTH_PORT: "8029"
+    depends_on:
+      core: { condition: service_healthy }
+
+secrets:
+  core_ca:
+    file: ${CA_BUNDLE:-../docker/no-ca.pem}
