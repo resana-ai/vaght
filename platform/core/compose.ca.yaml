@@ -1,0 +1,14 @@
+# Trust an extra CA at runtime (TLS-intercepting proxies):
+#   CORE_CA_FILE=/root/.ccr/ca-bundle.crt docker compose -f compose.yaml -f compose.ca.yaml up
+x-ca: &ca
+  environment:
+    SSL_CERT_FILE: /etc/ssl/certs/core-extra-ca.pem
+  volumes:
+    - ${CORE_CA_FILE:?point CORE_CA_FILE at a PEM bundle}:/etc/ssl/certs/core-extra-ca.pem:ro
+
+services:
+  core-migrate: *ca
+  core: *ca
+  core-worker: *ca
+  core-scheduler: *ca
+  core-agents: *ca

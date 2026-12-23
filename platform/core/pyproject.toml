@@ -1,0 +1,120 @@
+[project]
+name = "resana-core"
+version = "2.0.0"
+description = "Resana Core, self-hosted edition: identity (OIDC), organisations, billing, consent, comms, files, documents, the AI gateway and router, the agent runtime, the MCP gateway, sandboxes and the job marketplace behind every Resana product."
+requires-python = ">=3.14"
+dependencies = [
+  "fastapi>=0.142",
+  "uvicorn[standard]>=0.54",
+  "python-multipart>=0.0.20",
+  "pydantic>=2.13",
+  "pydantic-settings>=2.15",
+  "sqlalchemy[asyncio]>=2.1",
+  "asyncpg>=0.31",
+  "alembic>=1.20",
+  "httpx>=0.28",
+  "pyjwt[crypto]>=2.15",
+  "cryptography>=45",
+  "argon2-cffi>=25.1",
+  "jinja2>=3.1",
+  "aiosmtplib>=4",
+  "aiosmtpd>=1.4",
+  "aiokafka>=0.14",
+  "structlog>=26.1",
+  "pypdf>=6.21.1",
+  "python-docx>=1.2",
+  "pypdfium2>=4.30",
+  "weasyprint>=66",
+  "jsonschema>=4.25",
+  "pyyaml>=6",
+  "hijridate>=2.5",
+  "boto3>=1.40",
+  "redis>=8.1",
+  "prometheus-client>=0.26",
+  "opentelemetry-sdk>=1.45",
+  "opentelemetry-exporter-otlp-proto-http>=1.45",
+  "mcp>=2.3",
+  "opensandbox>=1.3",
+]
+
+[project.scripts]
+resana-core = "resana_core.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.13"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+  "ruff>=0.16",
+  "mypy>=2.4",
+  "pytest>=9.1",
+  "pytest-cov>=7.1",
+  "anyio>=4.15",
+  "hypothesis>=6.168",
+  "testcontainers[postgres,kafka,redis]>=4.15",
+  "types-pyyaml>=6.0.12.20261206",
+  "types-jsonschema>=4.26.0.20261006",
+  "bcrypt>=5.1.0",
+  "playwright>=1.55",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# importlib mode lets test files share a basename across folders; the integration helpers
+# (harness.py) are imported by name, so their folder is on the path.
+addopts = "--import-mode=importlib"
+pythonpath = ["tests/integration"]
+markers = [
+  "integration: needs Postgres/Kafka/Valkey through testcontainers",
+  "llm: calls a live model through OpenRouter",
+  "sandbox: starts real sandboxes",
+  "browser: drives a real Chrome through Playwright (hold the compose lock when you run it)",
+  "smoke: runs against a compose stack started by scripts/smoke.sh",
+  "network: calls a public third-party API (Telegram); deselect with -m 'not network' offline",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+
+[tool.ruff.per-file-target-version]
+# Product CI runs the vendor check with whatever Python 3.12+ it has.
+"scripts/vendor.py" = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "S", "ASYNC", "PT", "SIM", "PERF", "RUF", "DTZ", "TRY", "FAST"]
+ignore = [
+  "TRY003",
+  "RUF001",
+  "RUF002",
+  "RUF003",
+  "B008",
+  "S104",
+  "S608",
+  "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "PLR2004", "DTZ001", "S311"]
+"**/migrations/**" = ["E501"]
+"prompts/**" = ["S101", "T201"]
+"**/settings.py" = ["S105"]
+"src/resana_core/workers/inbound.py" = ["N802"]
+"src/resana_core/services/documents.py" = ["S603"]
+"scripts/**" = ["T201", "S603", "S607"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["resana_core"]
+
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = ["src"]
+packages = ["resana_core"]
+
+[[tool.mypy.overrides]]
+module = ["aiokafka.*", "testcontainers.*", "docx.*", "pypdf.*", "botocore.*", "boto3.*", "weasyprint.*", "pypdfium2.*", "hijridate.*", "aiosmtpd.*", "asyncpg.*"]
+ignore_missing_imports = true

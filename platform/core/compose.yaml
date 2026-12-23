@@ -1,0 +1,72 @@
+# Resana Core with everything it talks to, for development and the smoke test:
+#   CORE_SECRET_KEY=$(openssl rand -hex 32) docker compose up --build
+# Optional malware scanning: add `--profile clamav` and set CORE_CLAMD_HOST=clamav.
+# Traces, metrics and Langfuse: add `--profile observability` and set
+# CORE_OTEL_ENDPOINT=http://otel-collector:4318 (deploy/compose/observability.yaml).
+# Behind a TLS-intercepting proxy: CA_BUNDLE=/path/to/ca.pem (build) and
+# CORE_SSL_CERT_FILE plus the compose.ca.yaml overlay (runtime).
+name: ${COMPOSE_PROJECT_NAME:-resana-core}
+
+include:
+  - path: deploy/compose/core.yaml
+  - path: deploy/compose/observability.yaml
+
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 40
+  start_period: 10s
+
+services:
+  postgres:
+    image: ${MIRROR:-docker.io}/library/postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - pg:/var/lib/postgresql
+      - ./deploy/docker/postgres-init-core.sql:/docker-entrypoint-initdb.d/10-core.sql:ro
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d core"], <<: *health }
+
+  redpanda:
+    image: ${MIRROR:-docker.io}/redpandadata/redpanda:v26.2.2
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --overprovisioned
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:${KAFKA_PORT:-19092}
+    ports: ["${KAFKA_PORT:-19092}:19092"]
+    healthcheck: { test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"], <<: *health }
+
+  valkey:
+    image: ${MIRROR:-docker.io}/valkey/valkey:9-alpine
+    ports: ["${VALKEY_PORT:-6379}:6379"]
+    healthcheck: { test: ["CMD", "valkey-cli", "ping"], <<: *health }
+
+  mailpit:
+    image: ${MIRROR:-docker.io}/axllent/mailpit:v1.31
+    ports: ["${MAILPIT_PORT:-8025}:8025"]
+
+  minio:
+    image: ${MIRROR:-docker.io}/pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${CORE_S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${CORE_S3_SECRET_KEY:-minioadmin}
+      MINIO_KMS_SECRET_KEY: ${MINIO_KMS_SECRET_KEY:-core-dev-key:cmVzYW5hLWNvcmUtZGV2LWttcy1rZXktMzItYnl0ZXM=}
+    volumes: [minio:/data]
+    ports: ["${MINIO_PORT:-9000}:9000"]
+    healthcheck: { test: ["CMD", "mc", "ready", "local"], <<: *health }
+
+  clamav:
+    profiles: [clamav]
+    image: ${MIRROR:-docker.io}/clamav/clamav:stable
+    healthcheck: { test: ["CMD", "clamdcheck.sh"], interval: 30s, timeout: 10s, retries: 20, start_period: 120s }
+
+volumes:
+  pg:
+  minio:
