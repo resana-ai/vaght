@@ -1,0 +1,173 @@
+# Resana Core for about a million registered people across the six products.
+#
+#   helm upgrade --install core deploy/helm/resana-core -n resana-core \
+#     -f deploy/helm/resana-core/values-production.yaml --set image.tag=<release> --timeout 15m
+#
+# The sizing and the assumptions behind it are in deploy/helm/resana-core/README.md. In short:
+# 100k people a day and a peak of about 2,000 requests/s, with 5,000/s bursts at Core. Products
+# validate Core's JWTs themselves, so most product traffic never reaches Core.
+
+publicUrl: https://core.resana.ai
+coreEnv: production
+existingSecret: resana-core-env  # CORE_SECRET_KEY, CORE_SMTP_PASSWORD, CORE_S3_*, CORE_SMS_*, …
+
+config:
+  CORE_LOG_JSON: "true"
+  CORE_SECURE_COOKIES: "true"
+  CORE_KAFKA_BOOTSTRAP: resana-kafka-bootstrap.kafka:9092
+  CORE_KAFKA_TOPIC_PARTITIONS: "12"
+  CORE_KAFKA_REPLICATION_FACTOR: "3"
+  CORE_REDIS_URL: redis://valkey.valkey:6379/0
+  CORE_RATELIMIT_LOGIN_PER_MINUTE: "10"
+  CORE_SMTP_HOST: smtp.resana.ai
+  CORE_SMTP_PORT: "587"
+  CORE_MAIL_FROM: "Resana <no-reply@resana.ai>"
+  CORE_INBOUND_DOMAIN: in.resana.ai
+  CORE_STORAGE_BACKEND: s3
+  CORE_S3_ENDPOINT: https://s3.resana.ai
+  CORE_S3_BUCKET: resana-core
+  CORE_CLAMD_HOST: clamav.clamav
+  CORE_REQUIRE_MALWARE_SCAN: "true"
+  CORE_SMS_PROVIDER: kavenegar
+  # Each API pod keeps 10 connections and may open 10 more; 30 pods and 24 workers stay under the
+  # pooler's client limit, and the pooler keeps Postgres at about 100 server connections.
+  CORE_DB_POOL_SIZE: "10"
+  CORE_DB_MAX_OVERFLOW: "10"
+  CORE_OTEL_ENDPOINT: http://otel-collector.monitoring:4318
+
+api:
+  workers: 1
+  resources:
+    requests: { cpu: "1", memory: 1Gi }
+    limits: { memory: 1536Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 4
+    maxReplicas: 30
+    targetCPUUtilizationPercentage: 60
+    targetMemoryUtilizationPercentage: 80
+  pdb: { enabled: true, maxUnavailable: 1 }
+  ingress:
+    enabled: true
+    className: nginx
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt
+      # Per client address at the edge. Products call Core inside the cluster through the
+      # <release>-api Service, so their server-side calls never meet these limits.
+      nginx.ingress.kubernetes.io/limit-rps: "30"
+      nginx.ingress.kubernetes.io/limit-burst-multiplier: "5"
+      nginx.ingress.kubernetes.io/limit-connections: "50"
+      nginx.ingress.kubernetes.io/proxy-body-size: 16m
+      # Server-sent events (agent runs, AI streams).
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+      nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    tls:
+      - secretName: resana-core-tls
+        hosts: [core.resana.ai]
+
+worker:
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { memory: 1536Mi }
+  keda:
+    enabled: true
+    minReplicaCount: 3
+    maxReplicaCount: 24
+    kafka:
+      enabled: true
+      consumerGroup: resana-core
+      lagThreshold: "500"
+    prometheus:
+      enabled: true
+      serverAddress: http://prometheus-operated.monitoring:9090
+      threshold: "1000"
+  inboundSmtp:
+    enabled: true
+    service:
+      type: LoadBalancer
+      port: 25
+      externalTrafficPolicy: Local
+
+scheduler:
+  replicas: 2
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 768Mi }
+
+agents:
+  enabled: true
+  concurrency: "4"
+  resources:
+    requests: { cpu: 500m, memory: 768Mi }
+    limits: { memory: 1536Mi }
+  keda:
+    enabled: true
+    minReplicaCount: 2
+    maxReplicaCount: 20
+    serverAddress: http://prometheus-operated.monitoring:9090
+    threshold: "4"
+
+metrics:
+  token:
+    secretName: resana-core-metrics
+    secretKey: token
+  serviceMonitor:
+    enabled: true
+    labels: { release: prometheus }
+  prometheusRule:
+    enabled: true
+    labels: { release: prometheus }
+    errorRatio: 0.02
+    latencySeconds: 0.75
+    backlog: 5000
+
+networkPolicy:
+  enabled: true
+
+postgres:
+  cnpg:
+    enabled: true
+    instances: 3
+    storage: { size: 500Gi, storageClass: fast-ssd }
+    walStorage: { size: 100Gi, storageClass: fast-ssd }
+    resources:
+      requests: { cpu: "8", memory: 32Gi }
+      limits: { memory: 32Gi }
+    parameters:
+      max_connections: "400"
+      shared_buffers: 8GB
+      effective_cache_size: 24GB
+      work_mem: 32MB
+      maintenance_work_mem: 2GB
+      max_wal_size: 16GB
+      min_wal_size: 2GB
+      checkpoint_completion_target: "0.9"
+      random_page_cost: "1.1"
+      effective_io_concurrency: "200"
+      max_worker_processes: "16"
+      max_parallel_workers: "8"
+      max_parallel_workers_per_gather: "2"
+      autovacuum_vacuum_scale_factor: "0.05"
+      autovacuum_analyze_scale_factor: "0.02"
+      # No global statement_timeout: migrations build indexes on large tables.
+      idle_in_transaction_session_timeout: 60s
+    backup:
+      retentionPolicy: 30d
+      barmanObjectStore:
+        destinationPath: s3://resana-core-backups/postgres
+        endpointURL: https://s3.resana.ai
+        s3Credentials:
+          accessKeyId: { name: resana-core-backup, key: ACCESS_KEY_ID }
+          secretAccessKey: { name: resana-core-backup, key: SECRET_ACCESS_KEY }
+        wal: { compression: gzip }
+        data: { compression: gzip }
+    pooler:
+      enabled: true
+      instances: 3
+      poolMode: transaction
+      parameters:
+        max_client_conn: "2000"
+        default_pool_size: "35"
+        reserve_pool_size: "10"
+        max_prepared_statements: "200"
+        server_idle_timeout: "300"

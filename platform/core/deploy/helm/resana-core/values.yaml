@@ -1,0 +1,265 @@
+# Resana Core. Defaults suit a small production install; values-production.yaml sizes it for about
+# a million users. Every Core setting is an environment variable (README, Configuration): put plain
+# ones in `config` and secret ones in the Secret named by `existingSecret`.
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/resana-ai/resana-core
+  tag: ""  # defaults to the chart's appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# CORE_PUBLIC_URL: the one origin for OAuth, Core's pages and the Platform API. Required.
+publicUrl: ""
+# CORE_ISSUER; defaults to publicUrl.
+issuer: ""
+# CORE_INTERNAL_URL: the origin products in the cluster reach Core at, for the file links a service
+# asks for with `for=service`. Defaults to the API Service, http://<fullname>-api.<namespace>.svc[:port].
+internalUrl: ""
+# CORE_ENV: production or staging require a 32+ character CORE_SECRET_KEY, secure cookies and SMTP.
+coreEnv: production
+
+# Plain settings, rendered into a ConfigMap (values are strings).
+config:
+  CORE_LOG_JSON: "true"
+  CORE_SECURE_COOKIES: "true"
+  CORE_STORAGE_BACKEND: s3
+  CORE_SMS_PROVIDER: kavenegar
+  CORE_KAFKA_TOPIC_PARTITIONS: "6"
+  CORE_KAFKA_REPLICATION_FACTOR: "3"
+  # CORE_KAFKA_BOOTSTRAP: kafka-kafka-bootstrap.kafka:9092
+  # CORE_REDIS_URL: redis://valkey-primary.valkey:6379/0
+  # CORE_SMTP_HOST: smtp.example.com
+  # CORE_S3_ENDPOINT: https://s3.example.com
+  # CORE_S3_BUCKET: resana-core
+  # CORE_CLAMD_HOST: clamav.clamav
+  # CORE_REQUIRE_MALWARE_SCAN: "true"
+
+# A Secret you manage (sealed-secrets, external-secrets, Vault), loaded whole as environment:
+# CORE_SECRET_KEY, CORE_DATABASE_URL and CORE_DATABASE_DIRECT_URL (unless postgres.cnpg.enabled),
+# CORE_SMTP_PASSWORD, CORE_S3_ACCESS_KEY, CORE_S3_SECRET_KEY, CORE_SMS_API_KEY,
+# CORE_SMS_WEBHOOK_SECRET, CORE_CLIENT_SECRET_<CLIENT>, CORE_GOOGLE_CLIENT_SECRET, …,
+# OPENROUTER_API_KEY.
+existingSecret: ""
+# Or let the chart create one from values: for trying the chart only, values files are not a
+# secret store.
+secret:
+  create: false
+  values: {}
+
+extraEnv: []
+extraEnvFrom: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: { type: RuntimeDefault }
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+# Scratch space for /tmp (OCR, PDF rendering, font caches); the root filesystem is read-only.
+tmpSizeLimit: 1Gi
+# Spread each role's pods over zones and nodes.
+topologySpread:
+  enabled: true
+  maxSkew: 1
+nodeSelector: {}
+tolerations: []
+affinity: {}
+priorityClassName: ""
+
+api:
+  replicas: 2
+  # uvicorn processes per pod; prefer more pods with one process each.
+  workers: 1
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1Gi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 65
+    targetMemoryUtilizationPercentage: 80
+  pdb: { enabled: true, maxUnavailable: 1 }
+  terminationGracePeriodSeconds: 30
+  service:
+    type: ClusterIP
+    port: 80
+    annotations: {}
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    # Defaults to the host of publicUrl.
+    host: ""
+    tls: []
+    #  - secretName: core-tls
+    #    hosts: [core.example.com]
+
+worker:
+  replicas: 2
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { memory: 1Gi }
+  pdb: { enabled: true, maxUnavailable: 1 }
+  # Deliveries in flight get this long to finish on shutdown.
+  terminationGracePeriodSeconds: 60
+  inboundSmtp:
+    enabled: true
+    service:
+      type: LoadBalancer
+      port: 25
+      annotations: {}
+      externalTrafficPolicy: Local
+  # Scale workers on Kafka consumer lag and on Core's own backlog (needs KEDA; replaces replicas).
+  keda:
+    enabled: false
+    minReplicaCount: 2
+    maxReplicaCount: 10
+    pollingInterval: 15
+    cooldownPeriod: 300
+    kafka:
+      enabled: true
+      bootstrapServers: ""  # defaults to config.CORE_KAFKA_BOOTSTRAP
+      consumerGroup: resana-core
+      lagThreshold: "200"
+    prometheus:
+      enabled: true
+      serverAddress: http://prometheus-operated.monitoring:9090
+      threshold: "500"
+
+scheduler:
+  # One leads through a Postgres advisory lock; the other takes over within seconds.
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 512Mi }
+  pdb: { enabled: true, maxUnavailable: 1 }
+  terminationGracePeriodSeconds: 30
+
+agents:
+  # Drives Core-executed agent runs. Each run is claimed with FOR UPDATE SKIP LOCKED and held under
+  # a lease, so any number of replicas run side by side; a run whose pod dies is picked up again.
+  enabled: true
+  replicas: 2
+  # Runs one pod drives at once (CORE_AGENTS_CONCURRENCY); empty keeps the setting's default (4).
+  concurrency: ""
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { memory: 1Gi }
+  pdb: { enabled: true, maxUnavailable: 1 }
+  # On SIGTERM, runs finish the step they are in (CORE_AGENTS_SHUTDOWN_SECONDS, 15) and are given
+  # back; keep this above that.
+  terminationGracePeriodSeconds: 45
+  # Scale on runnable runs, core_backlog{queue="agent_runs"} (needs KEDA; replaces replicas).
+  keda:
+    enabled: false
+    minReplicaCount: 2
+    maxReplicaCount: 10
+    pollingInterval: 15
+    cooldownPeriod: 300
+    serverAddress: http://prometheus-operated.monitoring:9090
+    # Runs per pod before another is added; match concurrency.
+    threshold: "4"
+
+migrations:
+  enabled: true
+  # Runs as a Helm hook before install and upgrade (after install when the chart creates the
+  # database, see postgres.cnpg).
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+metrics:
+  # Bearer token for the API's /metrics (CORE_METRICS_TOKEN): a key of an existing Secret.
+  token:
+    secretName: ""
+    secretKey: metrics-token
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+  prometheusRule:
+    enabled: false
+    labels: {}
+    runbookBaseUrl: https://github.com/resana-ai/resana-core/blob/main/docs/runbooks
+    errorRatio: 0.05
+    latencySeconds: 1
+    backlog: 1000
+
+networkPolicy:
+  enabled: false
+  # Who may reach the API on 8080 (the ingress controller, products in other namespaces).
+  apiFrom:
+    - namespaceSelector:
+        matchLabels: { kubernetes.io/metadata.name: ingress-nginx }
+  # Pods in Core's namespace may always reach the API.
+  allowSameNamespace: true
+  # Prometheus, for every role's /metrics.
+  metricsFrom:
+    - namespaceSelector:
+        matchLabels: { kubernetes.io/metadata.name: monitoring }
+  egress:
+    # In-cluster destinations: Postgres or its pooler, Kafka, Valkey, ClamAV, MinIO, products' MCP.
+    cluster:
+      - to:
+          - namespaceSelector: {}
+        ports:
+          - { port: 5432, protocol: TCP }
+          - { port: 9092, protocol: TCP }
+          - { port: 9093, protocol: TCP }
+          - { port: 6379, protocol: TCP }
+          - { port: 3310, protocol: TCP }
+          - { port: 9000, protocol: TCP }
+          - { port: 8000, protocol: TCP }
+          - { port: 80, protocol: TCP }
+          - { port: 443, protocol: TCP }
+    # Outside the cluster: upstream sign-in, OpenRouter, SMS, payment and messenger APIs, S3, SMTP
+    # and org webhooks. Private ranges stay closed (webhooks never reach the cluster).
+    internet: true
+    internetPorts: [443, 80, 587, 465, 25]
+
+postgres:
+  # Create the database with CloudNativePG (the operator must be installed) and point Core at it:
+  # the API and workers through a PgBouncer pooler in transaction mode, migrations, LISTEN/NOTIFY
+  # and the scheduler's lock straight at the primary. Off: give CORE_DATABASE_URL (and
+  # CORE_DATABASE_DIRECT_URL behind a pooler) in existingSecret.
+  cnpg:
+    enabled: false
+    instances: 3
+    imageName: ghcr.io/cloudnative-pg/postgresql:18
+    storage: { size: 20Gi, storageClass: "" }
+    walStorage: { size: 5Gi, storageClass: "" }
+    resources:
+      requests: { cpu: "1", memory: 2Gi }
+      limits: { memory: 2Gi }
+    parameters:
+      max_connections: "200"
+      shared_buffers: 512MB
+    # Passed through to Cluster.spec.backup (barmanObjectStore or a plugin), e.g. S3 with WAL archiving.
+    backup: {}
+    monitoring: true
+    pooler:
+      enabled: true
+      instances: 2
+      poolMode: transaction
+      parameters:
+        max_client_conn: "1000"
+        default_pool_size: "20"
+        # Lets asyncpg's named prepared statements work in transaction mode (PgBouncer 1.21+).
+        max_prepared_statements: "200"

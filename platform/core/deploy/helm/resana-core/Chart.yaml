@@ -1,0 +1,18 @@
+apiVersion: v2
+name: resana-core
+description: >-
+  Resana Core: the OAuth/OpenID Connect server, the Platform API, core.* events and the AI layer
+  behind every Resana product, as api, worker and scheduler Deployments with migrations, autoscaling,
+  disruption budgets, network policies, monitoring and an optional CloudNativePG database.
+type: application
+version: 2.0.0
+appVersion: "2.0.0"
+kubeVersion: ">=1.27.0-0"
+home: https://github.com/resana-ai/resana-core
+keywords: [resana, oidc, oauth, platform]
+annotations:
+  # Optional CRDs the chart can use, each behind its own value:
+  #   keda.sh/v1alpha1 ScaledObject          worker.keda.enabled
+  #   monitoring.coreos.com/v1 ServiceMonitor, PrometheusRule   metrics.*
+  #   postgresql.cnpg.io/v1 Cluster, Pooler   postgres.cnpg.enabled
+  resana.ai/optional-crds: keda.sh, monitoring.coreos.com, postgresql.cnpg.io
