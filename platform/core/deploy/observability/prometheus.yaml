@@ -1,0 +1,17 @@
+# Each Core role serves /metrics on its port (README, Runtime roles).
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: resana-core
+    static_configs:
+      - targets: ["core:8080"]
+        labels: { role: api }
+      - targets: ["core-worker:8019"]
+        labels: { role: worker }
+      - targets: ["core-scheduler:8020"]
+        labels: { role: scheduler }
+      - targets: ["core-agents:8029"]
+        labels: { role: agents }
+  - job_name: tempo
+    static_configs:
+      - targets: ["tempo:3200"]

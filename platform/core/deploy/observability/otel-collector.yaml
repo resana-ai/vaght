@@ -1,0 +1,35 @@
+# Every Core role sends its spans here (CORE_OTEL_ENDPOINT=http://otel-collector:4318). The
+# collector hands them to Tempo, which Grafana reads, and to Langfuse, which reads the gen_ai.*
+# attributes as LLM generations, agent invocations and tool calls.
+extensions:
+  basicauth/langfuse:
+    client_auth:
+      username: ${env:LANGFUSE_PUBLIC_KEY}
+      password: ${env:LANGFUSE_SECRET_KEY}
+
+receivers:
+  otlp:
+    protocols:
+      http: { endpoint: "0.0.0.0:4318" }
+      grpc: { endpoint: "0.0.0.0:4317" }
+
+processors:
+  batch: {}
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls: { insecure: true }
+  otlphttp/langfuse:
+    endpoint: http://langfuse-web:3000/api/public/otel
+    auth: { authenticator: basicauth/langfuse }
+
+service:
+  extensions: [basicauth/langfuse]
+  telemetry:
+    logs: { level: warn }
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/tempo, otlphttp/langfuse]
