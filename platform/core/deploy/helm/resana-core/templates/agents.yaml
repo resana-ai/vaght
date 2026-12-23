@@ -1,0 +1,101 @@
+{{- if .Values.agents.enabled }}
+{{- $agents := .Values.agents }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rc.fullname" . }}-agents
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "agents") | nindent 4 }}
+spec:
+  {{- if not $agents.keda.enabled }}
+  replicas: {{ $agents.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 25%, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      {{- include "rc.componentSelector" (dict "ctx" . "component" "agents") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rc.componentSelector" (dict "ctx" . "component" "agents") | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        {{- include "rc.podAnnotations" . | nindent 8 }}
+    spec:
+      {{- include "rc.podCommon" (dict "ctx" . "component" "agents") | nindent 6 }}
+      terminationGracePeriodSeconds: {{ $agents.terminationGracePeriodSeconds }}
+      containers:
+        - name: agents
+          image: {{ include "rc.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - agents
+            - --port
+            - "8029"
+            {{- with $agents.concurrency }}
+            - --concurrency
+            - {{ . | quote }}
+            {{- end }}
+          ports:
+            - { name: metrics, containerPort: 8029, protocol: TCP }
+          {{- include "rc.env" (dict "ctx" . "suffix" "" "health" 8029) | nindent 10 }}
+          {{- include "rc.probes" (dict "port" "metrics") | nindent 10 }}
+          resources:
+            {{- toYaml $agents.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rc.fullname" . }}-agents
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "agents") | nindent 4 }}
+    resana.ai/metrics: "true"
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "rc.componentSelector" (dict "ctx" . "component" "agents") | nindent 4 }}
+  ports:
+    - { name: metrics, port: 8029, targetPort: metrics, protocol: TCP }
+{{- if $agents.keda.enabled }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "rc.fullname" . }}-agents
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "agents") | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "rc.fullname" . }}-agents
+  minReplicaCount: {{ $agents.keda.minReplicaCount }}
+  maxReplicaCount: {{ $agents.keda.maxReplicaCount }}
+  pollingInterval: {{ $agents.keda.pollingInterval }}
+  cooldownPeriod: {{ $agents.keda.cooldownPeriod }}
+  fallback:
+    failureThreshold: 3
+    replicas: {{ $agents.keda.minReplicaCount }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - { type: Percent, value: 25, periodSeconds: 60 }
+  triggers:
+    # Runs queued or under a worker's lease, measured by the scheduler.
+    - type: prometheus
+      metadata:
+        serverAddress: {{ $agents.keda.serverAddress | quote }}
+        query: max(core_backlog{namespace="{{ .Release.Namespace }}",queue="agent_runs"})
+        threshold: {{ $agents.keda.threshold | quote }}
+{{- end }}
+{{- end }}

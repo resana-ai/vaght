@@ -1,0 +1,136 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rc.fullname" . }}-worker
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "worker") | nindent 4 }}
+spec:
+  {{- if not .Values.worker.keda.enabled }}
+  replicas: {{ .Values.worker.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 25%, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      {{- include "rc.componentSelector" (dict "ctx" . "component" "worker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rc.componentSelector" (dict "ctx" . "component" "worker") | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        {{- include "rc.podAnnotations" . | nindent 8 }}
+    spec:
+      {{- include "rc.podCommon" (dict "ctx" . "component" "worker") | nindent 6 }}
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      containers:
+        - name: worker
+          image: {{ include "rc.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - worker
+            - --port
+            - "8019"
+            {{- if not .Values.worker.inboundSmtp.enabled }}
+            - --no-inbound-smtp
+            {{- end }}
+          ports:
+            - { name: metrics, containerPort: 8019, protocol: TCP }
+            {{- if .Values.worker.inboundSmtp.enabled }}
+            - { name: smtp, containerPort: 2525, protocol: TCP }
+            {{- end }}
+          {{- include "rc.env" (dict "ctx" . "suffix" "" "health" 8019) | nindent 10 }}
+          {{- include "rc.probes" (dict "port" "metrics") | nindent 10 }}
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rc.fullname" . }}-worker
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "worker") | nindent 4 }}
+    resana.ai/metrics: "true"
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "rc.componentSelector" (dict "ctx" . "component" "worker") | nindent 4 }}
+  ports:
+    - { name: metrics, port: 8019, targetPort: metrics, protocol: TCP }
+{{- if .Values.worker.inboundSmtp.enabled }}
+---
+# Mail to CORE_INBOUND_DOMAIN (replies, resume intake): point its MX record at this address.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rc.fullname" . }}-smtp
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "worker") | nindent 4 }}
+  {{- with .Values.worker.inboundSmtp.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.worker.inboundSmtp.service.type }}
+  {{- if and (has .Values.worker.inboundSmtp.service.type (list "LoadBalancer" "NodePort")) .Values.worker.inboundSmtp.service.externalTrafficPolicy }}
+  externalTrafficPolicy: {{ .Values.worker.inboundSmtp.service.externalTrafficPolicy }}
+  {{- end }}
+  selector:
+    {{- include "rc.componentSelector" (dict "ctx" . "component" "worker") | nindent 4 }}
+  ports:
+    - { name: smtp, port: {{ .Values.worker.inboundSmtp.service.port }}, targetPort: smtp, protocol: TCP }
+{{- end }}
+{{- if .Values.worker.keda.enabled }}
+{{- $keda := .Values.worker.keda }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "rc.fullname" . }}-worker
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "worker") | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "rc.fullname" . }}-worker
+  minReplicaCount: {{ $keda.minReplicaCount }}
+  maxReplicaCount: {{ $keda.maxReplicaCount }}
+  pollingInterval: {{ $keda.pollingInterval }}
+  cooldownPeriod: {{ $keda.cooldownPeriod }}
+  # If the metrics cannot be read, hold at the minimum rather than scale to an unknown size.
+  fallback:
+    failureThreshold: 3
+    replicas: {{ $keda.minReplicaCount }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          policies:
+            - { type: Percent, value: 25, periodSeconds: 60 }
+  triggers:
+    {{- if $keda.kafka.enabled }}
+    # Lag of Core's consumer group over the product topics it consumes.
+    - type: kafka
+      metadata:
+        bootstrapServers: {{ required "worker.keda.kafka.bootstrapServers or config.CORE_KAFKA_BOOTSTRAP is required" ($keda.kafka.bootstrapServers | default (index .Values.config "CORE_KAFKA_BOOTSTRAP")) | quote }}
+        consumerGroup: {{ $keda.kafka.consumerGroup | quote }}
+        lagThreshold: {{ $keda.kafka.lagThreshold | quote }}
+        offsetResetPolicy: latest
+    {{- end }}
+    {{- if $keda.prometheus.enabled }}
+    # Work waiting in Postgres (outbox, messages, webhooks, scans), measured by the scheduler.
+    - type: prometheus
+      metadata:
+        serverAddress: {{ $keda.prometheus.serverAddress | quote }}
+        query: max(sum by (pod) (core_backlog{namespace="{{ .Release.Namespace }}",queue=~"outbox|messages|webhooks|messenger|scans"}))
+        threshold: {{ $keda.prometheus.threshold | quote }}
+    {{- end }}
+{{- end }}

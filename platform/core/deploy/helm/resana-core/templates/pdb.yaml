@@ -1,0 +1,18 @@
+{{- range $component := list "api" "worker" "scheduler" "agents" }}
+{{- $values := index $.Values $component }}
+{{- $pdb := $values.pdb }}
+{{- if and $pdb.enabled (dig "enabled" true $values) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "rc.fullname" $ }}-{{ $component }}
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" $ "component" $component) | nindent 4 }}
+spec:
+  maxUnavailable: {{ $pdb.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "rc.componentSelector" (dict "ctx" $ "component" $component) | nindent 6 }}
+{{- end }}
+{{- end }}

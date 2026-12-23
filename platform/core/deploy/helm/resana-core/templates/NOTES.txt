@@ -1,0 +1,14 @@
+Resana Core {{ .Chart.AppVersion }} is deployed as {{ include "rc.fullname" . }} in {{ .Release.Namespace }}.
+
+  Public URL:  {{ include "rc.publicUrl" . }}
+  Roles:       {{ include "rc.fullname" . }}-api, -worker, -scheduler{{ if .Values.agents.enabled }}, -agents{{ end }}
+{{- if .Values.worker.inboundSmtp.enabled }}
+  Inbound mail: point the MX record of CORE_INBOUND_DOMAIN at the address of service {{ include "rc.fullname" . }}-smtp.
+{{- end }}
+
+Check it:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+  curl {{ include "rc.publicUrl" . }}/.well-known/openid-configuration
+
+Make the first staff member (after they have signed up):
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "rc.fullname" . }}-api -- resana-core make-staff you@example.com

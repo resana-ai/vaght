@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rc.fullname" . }}-scheduler
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "scheduler") | nindent 4 }}
+spec:
+  replicas: {{ .Values.scheduler.replicas }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      {{- include "rc.componentSelector" (dict "ctx" . "component" "scheduler") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rc.componentSelector" (dict "ctx" . "component" "scheduler") | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        {{- include "rc.podAnnotations" . | nindent 8 }}
+    spec:
+      {{- include "rc.podCommon" (dict "ctx" . "component" "scheduler") | nindent 6 }}
+      terminationGracePeriodSeconds: {{ .Values.scheduler.terminationGracePeriodSeconds }}
+      containers:
+        - name: scheduler
+          image: {{ include "rc.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["scheduler", "--port", "8020"]
+          ports:
+            - { name: metrics, containerPort: 8020, protocol: TCP }
+          {{- include "rc.env" (dict "ctx" . "suffix" "" "health" 8020) | nindent 10 }}
+          {{- include "rc.probes" (dict "port" "metrics") | nindent 10 }}
+          resources:
+            {{- toYaml .Values.scheduler.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rc.fullname" . }}-scheduler
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "scheduler") | nindent 4 }}
+    resana.ai/metrics: "true"
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "rc.componentSelector" (dict "ctx" . "component" "scheduler") | nindent 4 }}
+  ports:
+    - { name: metrics, port: 8020, targetPort: metrics, protocol: TCP }

@@ -1,0 +1,109 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "rc.fullname" . }}-api
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "api") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "rc.componentSelector" (dict "ctx" . "component" "api") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        {{- with $np.apiFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if $np.allowSameNamespace }}
+        - podSelector: {}
+        {{- end }}
+        {{- with $np.metricsFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      ports:
+        - { port: 8080, protocol: TCP }
+  {{- include "rc.egress" . | nindent 2 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "rc.fullname" . }}-worker
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "worker") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "rc.componentSelector" (dict "ctx" . "component" "worker") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    {{- with $np.metricsFrom }}
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - { port: 8019, protocol: TCP }
+    {{- end }}
+    {{- if .Values.worker.inboundSmtp.enabled }}
+    # Inbound mail from the internet.
+    - ports:
+        - { port: 2525, protocol: TCP }
+    {{- end }}
+  {{- include "rc.egress" . | nindent 2 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "rc.fullname" . }}-scheduler
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "scheduler") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "rc.componentSelector" (dict "ctx" . "component" "scheduler") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    {{- with $np.metricsFrom }}
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - { port: 8020, protocol: TCP }
+    {{- end }}
+  {{- include "rc.egress" . | nindent 2 }}
+{{- if .Values.agents.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "rc.fullname" . }}-agents
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "agents") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "rc.componentSelector" (dict "ctx" . "component" "agents") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    {{- with $np.metricsFrom }}
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports:
+        - { port: 8029, protocol: TCP }
+    {{- end }}
+  {{- include "rc.egress" . | nindent 2 }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "rc.fullname" . }}-migrate
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "migrate") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "rc.componentSelector" (dict "ctx" . "component" "migrate") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  {{- include "rc.egress" . | nindent 2 }}
+{{- end }}

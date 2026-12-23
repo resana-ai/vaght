@@ -1,0 +1,125 @@
+{{- $fullname := include "rc.fullname" . }}
+{{- $ns := .Release.Namespace }}
+{{- if .Values.metrics.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "rc.labels" . | nindent 4 }}
+    {{- with .Values.metrics.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "rc.selectorLabels" . | nindent 6 }}
+      resana.ai/metrics: "true"
+  endpoints:
+    # The API's /metrics is on its public port, behind CORE_METRICS_TOKEN when set.
+    - port: http
+      path: /metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+      {{- if .Values.metrics.token.secretName }}
+      authorization:
+        type: Bearer
+        credentials:
+          name: {{ .Values.metrics.token.secretName }}
+          key: {{ .Values.metrics.token.secretKey }}
+      {{- end }}
+    - port: metrics
+      path: /metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+{{- end }}
+{{- if .Values.metrics.prometheusRule.enabled }}
+{{- $rule := .Values.metrics.prometheusRule }}
+{{- $sel := printf "namespace=\"%s\"" $ns }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "rc.labels" . | nindent 4 }}
+    {{- with $rule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: resana-core
+      rules:
+        - alert: ResanaCoreApiDown
+          expr: sum(up{ {{- $sel }},service="{{ $fullname }}-api"}) < 1 or absent(up{ {{- $sel }},service="{{ $fullname }}-api"})
+          for: 3m
+          labels: { severity: critical }
+          annotations:
+            summary: No Resana Core API pod is being scraped in {{ $ns }}.
+            description: Sign-in, tokens and the Platform API are unavailable to every product.
+            runbook_url: {{ $rule.runbookBaseUrl }}/ResanaCoreApiDown.md
+        - alert: ResanaCoreApiErrors
+          expr: |
+            sum(rate(core_http_requests_total{ {{- $sel }},status=~"5.."}[5m]))
+              / sum(rate(core_http_requests_total{ {{- $sel }}}[5m])) > {{ $rule.errorRatio }}
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: More than {{ mulf $rule.errorRatio 100 }}% of Resana Core API requests fail.
+            description: "{{ "{{" }} $value | humanizePercentage {{ "}}" }} of requests answered 5xx over 5 minutes."
+            runbook_url: {{ $rule.runbookBaseUrl }}/ResanaCoreApiErrors.md
+        - alert: ResanaCoreApiSlow
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(core_http_request_duration_seconds_bucket{ {{- $sel }}}[5m]))) > {{ $rule.latencySeconds }}
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: Resana Core API p95 latency is above {{ $rule.latencySeconds }}s.
+            description: "p95 is {{ "{{" }} $value | humanizeDuration {{ "}}" }}."
+            runbook_url: {{ $rule.runbookBaseUrl }}/ResanaCoreApiSlow.md
+        - alert: ResanaCoreWorkerDown
+          expr: sum(up{ {{- $sel }},service="{{ $fullname }}-worker"}) < 1 or absent(up{ {{- $sel }},service="{{ $fullname }}-worker"})
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: No Resana Core worker is running in {{ $ns }}.
+            description: Events are not relayed and mail, SMS and webhooks are not delivered.
+            runbook_url: {{ $rule.runbookBaseUrl }}/ResanaCoreWorkerDown.md
+        {{- if .Values.agents.enabled }}
+        - alert: ResanaCoreAgentsDown
+          expr: sum(up{ {{- $sel }},service="{{ $fullname }}-agents"}) < 1 or absent(up{ {{- $sel }},service="{{ $fullname }}-agents"})
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: No Resana Core agents pod is running in {{ $ns }}.
+            description: Core-executed agent runs (Hire Copilot and product agents) are not driven.
+            runbook_url: {{ $rule.runbookBaseUrl }}/ResanaCoreAgentsDown.md
+        {{- end }}
+        - alert: ResanaCoreSchedulerNoLeader
+          expr: max(core_scheduler_leader{ {{- $sel }}}) < 1 or absent(core_scheduler_leader{ {{- $sel }}})
+          for: 10m
+          labels: { severity: critical }
+          annotations:
+            summary: No Resana Core scheduler holds the leader lock.
+            description: Outreach steps, expiries, approval expiry, cleanup and backlog gauges have stopped.
+            runbook_url: {{ $rule.runbookBaseUrl }}/ResanaCoreSchedulerNoLeader.md
+        - alert: ResanaCoreSchedulerTaskFailing
+          expr: sum by (task) (increase(core_scheduler_job_runs_total{ {{- $sel }},outcome="error"}[30m])) > 3
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "Scheduler task {{ "{{" }} $labels.task {{ "}}" }} keeps failing."
+            runbook_url: {{ $rule.runbookBaseUrl }}/ResanaCoreSchedulerTaskFailing.md
+        - alert: ResanaCoreBacklog
+          expr: max by (queue) (core_backlog{ {{- $sel }}}) > {{ $rule.backlog }}
+          for: 15m
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ "{{" }} $value {{ "}}" }} items wait in the {{ "{{" }} $labels.queue {{ "}}" }} queue."
+            runbook_url: {{ $rule.runbookBaseUrl }}/ResanaCoreBacklog.md
+        - alert: ResanaCorePodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{ {{- $sel }},pod=~"{{ $fullname }}-(api|worker|scheduler|agents)-.*"}[30m]) > 3
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "{{ "{{" }} $labels.pod {{ "}}" }} restarted more than 3 times in 30 minutes."
+            runbook_url: {{ $rule.runbookBaseUrl }}/ResanaCorePodRestarting.md
+{{- end }}

@@ -1,0 +1,63 @@
+{{- if .Values.postgres.cnpg.enabled }}
+{{- $pg := .Values.postgres.cnpg }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "rc.cnpgName" . }}
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "postgres") | nindent 4 }}
+spec:
+  instances: {{ $pg.instances }}
+  imageName: {{ $pg.imageName }}
+  primaryUpdateStrategy: unsupervised
+  bootstrap:
+    initdb:
+      database: core
+      owner: core
+  postgresql:
+    parameters:
+      {{- toYaml $pg.parameters | nindent 6 }}
+  storage:
+    size: {{ $pg.storage.size }}
+    {{- with $pg.storage.storageClass }}
+    storageClass: {{ . }}
+    {{- end }}
+  {{- with $pg.walStorage }}
+  walStorage:
+    size: {{ .size }}
+    {{- with .storageClass }}
+    storageClass: {{ . }}
+    {{- end }}
+  {{- end }}
+  resources:
+    {{- toYaml $pg.resources | nindent 4 }}
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+  {{- if $pg.monitoring }}
+  monitoring:
+    enablePodMonitor: true
+  {{- end }}
+  {{- with $pg.backup }}
+  backup:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- if $pg.pooler.enabled }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: {{ include "rc.poolerName" . }}
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "pooler") | nindent 4 }}
+spec:
+  cluster:
+    name: {{ include "rc.cnpgName" . }}
+  instances: {{ $pg.pooler.instances }}
+  type: rw
+  pgbouncer:
+    poolMode: {{ $pg.pooler.poolMode }}
+    parameters:
+      {{- toYaml $pg.pooler.parameters | nindent 6 }}
+{{- end }}
+{{- end }}

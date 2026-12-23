@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rc.fullname" . }}-config
+  labels:
+    {{- include "rc.labels" . | nindent 4 }}
+data:
+  {{- include "rc.configData" . | nindent 2 }}
+{{- if .Values.migrations.enabled }}
+---
+# The migration hook runs before the release's own objects exist, so it reads a copy.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rc.fullname" . }}-config-migrate
+  labels:
+    {{- include "rc.componentLabels" (dict "ctx" . "component" "migrate") | nindent 4 }}
+  annotations:
+    helm.sh/hook: {{ include "rc.migrationHook" . }}
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+data:
+  {{- include "rc.configData" . | nindent 2 }}
+{{- end }}
