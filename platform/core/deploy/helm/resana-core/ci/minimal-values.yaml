@@ -1,0 +1,4 @@
+# The smallest values that render: a public URL and the name of a Secret you manage, which holds
+# CORE_SECRET_KEY and CORE_DATABASE_URL (it need not exist to render). Used by `make helm-lint`.
+publicUrl: https://core.example.com
+existingSecret: resana-core-env
