@@ -1,0 +1,159 @@
+# A small product the integration tests run as a real MCP server process
+# (tests/integration/products/testprod_server.py). The test fixtures load it next to the six
+# hire products' manifests, with TESTPROD_URL set to the port the process listens on.
+id: testprod
+name: { en: Test product, fa: محصول آزمایشی }
+summary:
+  en: An MCP server the integration tests start, to exercise Core's gateway end to end.
+  fa: یک سرور MCP که آزمون‌ها اجرا می‌کنند تا درگاه هسته را از ابتدا تا انتها بیازمایند.
+public_url: ${TESTPROD_URL}
+api_url: ${TESTPROD_URL}
+mcp:
+  url: ${TESTPROD_URL}/mcp
+  audience: testprod
+# updates of the Telegram and Bale bots this product connects, signed by Core (aud testprod)
+messenger:
+  hook_url: ${TESTPROD_URL}/messenger/updates
+oidc_clients:
+  # the web app people use the product through (connecting a bot is a person's act)
+  - client_id: testprod-web
+    name: Test product
+    type: confidential
+    grant_types: [authorization_code, refresh_token]
+    redirect_uris: ["${TESTPROD_URL}/callback"]
+    scopes: [openid, profile, email, core.connections:read, core.connections:write]
+  # every Core scope but the staff-only one, so tests can call any route as a second product and
+  # ask for exactly the scopes a case needs
+  - client_id: testprod-api
+    dev_secret: dev-secret
+    name: Test product API
+    grant_types: [client_credentials]
+    scopes:
+      - platform
+      - "testprod.*"
+      - core.me:read
+      - core.me:write
+      - core.people:read
+      - core.orgs:read
+      - core.orgs:write
+      - core.authz:read
+      - core.authz:write
+      - core.otp:write
+      - core.grants:read
+      - core.grants:write
+      - core.dsr:write
+      - core.billing:read
+      - core.billing:write
+      - core.products:read
+      - core.products:write
+      - core.notifications:read
+      - core.notifications:write
+      - core.messages:read
+      - core.messages:write
+      - core.files:read
+      - core.files:write
+      - core.documents:use
+      - core.ai:use
+      - core.ai:read
+      - core.ai:write
+      - core.approvals:read
+      - core.approvals:write
+      - core.agents:read
+      - core.agents:write
+      - core.sandboxes:read
+      - core.sandboxes:write
+      - core.connections:read
+      - core.connections:write
+      - core.connectors:use
+      - core.webhooks:read
+      - core.webhooks:write
+      - core.jobs:read
+      - core.jobs:write
+      - core.applications:read
+      - core.applications:write
+      - core.hires:read
+      - core.hires:write
+      - core.handoffs:read
+      - core.handoffs:write
+      - core.outreach:read
+      - core.outreach:write
+      - core.talent:read
+      - core.calendar:read
+      - core.calendar:write
+      - core.reference:read
+      - core.audit:read
+      - core.audit:write
+roles: [owner, admin, recruiter, viewer]
+# copy Core renders for the product, in the recipient's language
+notifications:
+  interview_booked:
+    title: { en: "An interview at {{ org_name }}", fa: "مصاحبه در {{ org_name }}" }
+    body:
+      en: "{{ candidate }} on {{ starts_at | datetime }}; reply by {{ reply_by | date }}"
+      fa: "{{ candidate }} در {{ starts_at | datetime }}؛ پاسخ تا {{ reply_by | date }}"
+scopes:
+  - { name: testprod.jobs:read, agent: true, description: { en: See jobs, fa: دیدن آگهی‌ها } }
+  - { name: testprod.offers:send, agent: true, description: { en: Send offers, fa: ارسال پیشنهاد کار } }
+  - { name: testprod.jobs:delete, description: { en: Delete jobs, fa: حذف آگهی‌ها } }
+tools:
+  list_jobs: read
+  list_offers: read
+  send_offer: outward
+agents:
+  - id: offer_bot
+    name: { en: Offer bot, fa: ربات پیشنهاد کار }
+    description:
+      en: Looks at the test product's jobs and sends offers once a person approves them.
+      fa: آگهی‌های محصول آزمایشی را می‌بیند و پس از تأیید یک نفر پیشنهاد کار می‌فرستد.
+    executor: core
+    route: fast
+    autonomy: act_with_approval
+    tools: ["testprod.*", "core.whoami", "core.run_code"]
+    instructions: |
+      You help a recruiter with the jobs and offers of the test product. Use the tools to look
+      things up before you answer, and answer in one or two short sentences.
+    playbooks:
+      - id: send_offer
+        title: { en: Send an offer, fa: ارسال پیشنهاد کار }
+        inputs: [job_id, candidate, salary]
+        steps:
+          - { tool: testprod.list_jobs }
+          - tool: testprod.send_offer
+            arguments: { job_id: "{job_id}", candidate: "{candidate}", salary: "{salary}" }
+            reason: "Offer {candidate} the job {job_id}"
+          - { tool: testprod.list_offers }
+      - id: send_offer_slowly
+        title: { en: Send an offer through a slow channel, fa: ارسال پیشنهاد کار از مسیری کند }
+        inputs: [job_id, candidate, salary, hold_seconds]
+        steps:
+          - tool: testprod.send_offer
+            arguments:
+              job_id: "{job_id}"
+              candidate: "{candidate}"
+              salary: "{salary}"
+              hold_seconds: "{hold_seconds}"
+            reason: "Offer {candidate} the job {job_id}"
+          - { tool: testprod.list_offers }
+      - id: add_up
+        title: { en: Add numbers up in a sandbox, fa: جمع اعداد در محیط ایزوله }
+        inputs: [numbers]
+        steps:
+          - tool: core.run_code
+            arguments: { language: python, code: "print(sum({numbers}))" }
+            reason: "Add the numbers up"
+      - id: read_from
+        title: { en: Read from a host in a sandbox, fa: خواندن از یک میزبان در محیط ایزوله }
+        inputs: [host, port]
+        steps:
+          - tool: core.run_code
+            arguments:
+              language: python
+              code: "import socket\nprint(socket.create_connection(('{host}', {port}), 5).recv(64).decode())"
+              egress: ["{host}"]
+            reason: "Read what {host} says"
+      - id: look_around
+        title: { en: Look around, fa: نگاهی به اطراف }
+        steps:
+          - { tool: testprod.list_jobs }
+          - { tool: testprod.list_offers }
+          - { tool: core.whoami }
