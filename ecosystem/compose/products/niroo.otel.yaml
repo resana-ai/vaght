@@ -1,0 +1,12 @@
+# bin/resana-hire join niroo <dir> with RESANA_OBSERVABILITY=1: traces to the stack's collector.
+x-otel: &otel http://otel:4318
+
+services:
+  api:
+    environment: { NIROO_API_OTEL_ENDPOINT: *otel }
+  agent:
+    environment: { NIROO_AGENT_OTEL_ENDPOINT: *otel }
+  chat:
+    environment: { NIROO_CHAT_OTEL_ENDPOINT: *otel }
+  sourcing:
+    environment: { NIROO_SOURCING_OTEL_ENDPOINT: *otel }

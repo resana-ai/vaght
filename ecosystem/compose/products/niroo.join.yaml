@@ -1,0 +1,31 @@
+# Niroo (AI recruiter for small businesses) joins the Resana Hire Stack as a Tier B product: it
+# keeps its own phone sign-in, identity service and data stores, and uses the stack's AI gateway:
+# every Niroo model call goes through LiteLLM (OpenAI-compatible, http://ai.localhost:4000/v1)
+# with the stack's model aliases, budgets and cache instead of calling a provider directly.
+# Used on top of Niroo's own compose.yaml by `bin/resana-hire join niroo <checkout>`, which also
+# sets NIROO_HTTP_PORT=8600 and NIROO_PUBLIC_URL=http://localhost:8600 (Core owns 8080).
+x-shared-hosts: &hosts
+  extra_hosts:
+    - ai.localhost:host-gateway
+
+x-env: &env
+  OPENROUTER_URL: http://ai.localhost:4000/v1
+  OPENROUTER_API_KEY: ${LITELLM_MASTER_KEY:-sk-resana-dev-master}
+  OPENROUTER_MODELS: '["resana-chat", "resana-fast", "resana-chat-free"]'
+
+services:
+  api:
+    <<: *hosts
+    environment: *env
+  agent:
+    <<: *hosts
+    environment: *env
+  chat:
+    <<: *hosts
+    environment: *env
+  sourcing:
+    <<: *hosts
+    environment: *env
+  web:
+    environment:
+      RESANA_COPILOT_URL: http://core.localhost:8080/copilot
