@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# resana-hire — run the Resana Hire Stack (all six products on one platform) with Docker Compose.
+#
+#   bin/resana-hire up [--observability] [product...]
+#                                        platform + Tier A products (default: kadr pazira moaref fori);
+#                                        --observability adds traces to Grafana (LGTM) on :3001
+#   bin/resana-hire infra                only the shared services (Postgres, Valkey, Redpanda, MinIO,
+#                                        Qdrant, Mailpit, Keycloak, LiteLLM) — for running apps on the host
+#   bin/resana-hire join <product> <dir> a Tier B product (ahanroba, niroo) from its own checkout
+#   bin/resana-hire down [--volumes]     stop everything this script started
+#   bin/resana-hire schemas [checkout...] register every product's event JSON Schemas in the
+#                                        Redpanda schema registry (default: the checkouts next to this one)
+#   bin/resana-hire ps | logs [service] | urls | doctor
+#
+# Secrets come from the environment or ecosystem/.env (git-ignored): OPENROUTER_API_KEY for real
+# AI answers (without it LiteLLM answers 401 and every product falls back to its rules).
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROJECT="${RESANA_PROJECT:-resana-hire}"
+TIER_A=(kadr pazira moaref fori)
+ENV_ARGS=()
+[[ -f "$HERE/.env" ]] && ENV_ARGS=(--env-file "$HERE/.env")
+
+compose() {
+  local files=(-f "$HERE/compose/platform.yaml")
+  local product
+  for product in "${TIER_A[@]}"; do
+    files+=(-f "$HERE/compose/products/$product.yaml")
+  done
+  [[ "${RESANA_OBSERVABILITY:-0}" == 1 ]] && files+=(-f "$HERE/compose/observability.yaml")
+  docker compose -p "$PROJECT" --project-directory "$HERE/compose" "${ENV_ARGS[@]}" "${files[@]}" "$@"
+}
+
+services_of() {
+  # services of the platform plus the named products, in the order compose prints them
+  local wanted=("$@") out=() svc
+  while IFS= read -r svc; do
+    case "$svc" in
+      kadr-*|pazira-*|moaref-*|fori-*)
+        local product="${svc%%-*}" keep=0 p
+        for p in "${wanted[@]}"; do [[ "$p" == "$product" ]] && keep=1; done
+        [[ $keep == 1 ]] && out+=("$svc")
+        ;;
+      *) out+=("$svc") ;;
+    esac
+  done < <(compose config --services)
+  printf '%s\n' "${out[@]}"
+}
+
+urls() {
+  cat <<'EOF'
+Resana Hire Stack — sign in as negar@diginow.example (password Resana-Demo-2026!)
+
+  Resana Core (Sign in with Resana)  http://core.localhost:8080
+  Keycloak (realm resana)            http://sso.localhost:8180/admin   admin / dev-only-keycloak-admin
+  LiteLLM (AI gateway)               http://ai.localhost:4000/ui       admin / dev-only-litellm-ui
+  Kadr        web http://kadr.localhost:3100      careers http://kadr.localhost:3110   API http://kadr-api.localhost:8100/docs
+  Pazira      web http://pazira.localhost:3200    portal  http://pazira.localhost:3210/welcome
+  Moaref      web http://moaref.localhost:3300    share   http://moaref.localhost:8310
+  Fori        web http://fori.localhost:3400      apply   http://fori.localhost:3410
+  Ahanroba    web http://localhost:3000           (bin/resana-hire join ahanroba <dir>)
+  Niroo       web http://localhost:8600           (bin/resana-hire join niroo <dir>)
+  Mailpit     http://localhost:8025     MinIO console http://localhost:9001 (resana / dev-only-minio-secret)
+  Qdrant      http://localhost:6333/dashboard      Redpanda console: --profile tools, http://localhost:8089
+  Grafana     http://localhost:3001 (traces, logs, metrics; up --observability)
+  Schemas     http://localhost:18081/subjects (bin/resana-hire schemas)
+EOF
+}
+
+doctor() {
+  local ok=1 name
+  command -v docker >/dev/null || { echo "docker is not installed"; ok=0; }
+  docker compose version >/dev/null 2>&1 || { echo "docker compose v2 is required"; ok=0; }
+  for name in core.localhost sso.localhost ai.localhost kadr.localhost; do
+    if ! getent hosts "$name" >/dev/null 2>&1; then
+      echo "$name does not resolve; add '127.0.0.1 core.localhost sso.localhost ai.localhost kadr.localhost pazira.localhost moaref.localhost fori.localhost kadr-api.localhost pazira-api.localhost' to /etc/hosts"
+      ok=0
+      break
+    fi
+  done
+  [[ -n "${OPENROUTER_API_KEY:-}" ]] || grep -qs '^OPENROUTER_API_KEY=.' "$HERE/.env" ||
+    echo "note: OPENROUTER_API_KEY is not set; AI features fall back to rules"
+  [[ $ok == 1 ]] && echo "ready"
+}
+
+cmd="${1:-help}"
+shift || true
+case "$cmd" in
+  up)
+    if [[ "${1:-}" == --observability ]]; then
+      export RESANA_OBSERVABILITY=1
+      shift
+    fi
+    products=("$@")
+    [[ ${#products[@]} == 0 ]] && products=("${TIER_A[@]}")
+    mapfile -t svcs < <(services_of "${products[@]}")
+    compose up -d --wait "${svcs[@]}"
+    urls
+    ;;
+  infra)
+    compose up -d --wait postgres valkey redpanda redpanda-init minio minio-init qdrant mailpit keycloak litellm
+    ;;
+  join)
+    product="${1:?usage: join <ahanroba|niroo> <checkout dir>}"
+    dir="$(cd "${2:?usage: join <product> <checkout dir>}" && pwd)"
+    overlay="$HERE/compose/products/$product.join.yaml"
+    [[ -f "$overlay" ]] || { echo "no Tier B overlay for $product"; exit 2; }
+    if [[ "$product" == niroo ]]; then
+      export NIROO_HTTP_PORT="${NIROO_HTTP_PORT:-8600}"
+      export NIROO_PUBLIC_URL="${NIROO_PUBLIC_URL:-http://localhost:$NIROO_HTTP_PORT}"
+    fi
+    if [[ "$product" == ahanroba && ! -f "$dir/.env" ]]; then
+      make -C "$dir" env
+    fi
+    extra=()
+    if [[ "${RESANA_OBSERVABILITY:-0}" == 1 && -f "$HERE/compose/products/$product.otel.yaml" ]]; then
+      extra=(-f "$HERE/compose/products/$product.otel.yaml")
+    fi
+    docker compose -p "$product" --project-directory "$dir" -f "$dir/compose.yaml" -f "$overlay" \
+      "${extra[@]}" up -d --wait
+    ;;
+  schemas)
+    dirs=("$@")
+    if [[ ${#dirs[@]} == 0 ]]; then
+      for candidate in "$HERE/.." "$HERE"/../../{kadr,pazira,moaref,fori,ahanroba,niroo}{,-temp}; do
+        [[ -d "$candidate/contracts/events" ]] && dirs+=("$(cd "$candidate" && pwd)")
+      done
+    fi
+    mapfile -t dirs < <(printf '%s\n' "${dirs[@]}" | sort -u)
+    python3 "$HERE/scripts/register_schemas.py" "${dirs[@]}"
+    ;;
+  down)
+    compose down --remove-orphans "$@"
+    ;;
+  ps) compose ps ;;
+  logs) compose logs -f --tail=200 "$@" ;;
+  urls) urls ;;
+  doctor) doctor ;;
+  config) compose config "$@" ;;
+  help|-h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "unknown command: $cmd (try --help)"; exit 2 ;;
+esac
