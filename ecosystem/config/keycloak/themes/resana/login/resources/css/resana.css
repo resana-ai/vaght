@@ -1,0 +1,130 @@
+/* Resana SSO — the Keycloak login theme of the Resana Hire Stack.
+   Brand tokens from brand/README.md: Copper → Red Copper → Violet → Sky Blue on Ink/Paper.
+   Sora (Latin) and Vazirmatn (Persian) are SIL OFL fonts (licences next to the files). */
+
+@font-face {
+  font-family: "Sora";
+  src: url("../fonts/Sora-Latin.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("../fonts/Vazirmatn-Arabic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+}
+
+:root {
+  --resana-copper: #ff9a4d;
+  --resana-red-copper: #ff5c47;
+  --resana-violet: #8b5cf6;
+  --resana-sky: #38bdf8;
+  --resana-ink: #0b1020;
+  --resana-paper: #f6f4ef;
+  --resana-flow: linear-gradient(90deg, var(--resana-copper), var(--resana-red-copper), var(--resana-violet), var(--resana-sky));
+  --pf-v5-global--FontFamily--text: "Sora", "Vazirmatn", system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: "Sora", "Vazirmatn", system-ui, sans-serif;
+  --pf-v5-global--primary-color--100: var(--resana-violet);
+  --pf-v5-global--primary-color--200: #7c3aed;
+  --pf-v5-global--link--Color: #6d28d9;
+  --pf-v5-global--link--Color--hover: var(--resana-red-copper);
+  --pf-v5-global--BorderRadius--sm: 10px;
+}
+
+html[lang="fa"], html[dir="rtl"] {
+  --pf-v5-global--FontFamily--text: "Vazirmatn", "Sora", system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: "Vazirmatn", "Sora", system-ui, sans-serif;
+}
+
+.login-pf body,
+.pf-v5-c-login {
+  background:
+    radial-gradient(60rem 40rem at 10% -10%, rgba(255, 154, 77, 0.18), transparent 60%),
+    radial-gradient(50rem 40rem at 110% 10%, rgba(56, 189, 248, 0.18), transparent 60%),
+    radial-gradient(40rem 30rem at 50% 120%, rgba(139, 92, 246, 0.16), transparent 60%),
+    var(--resana-paper);
+  min-height: 100vh;
+}
+
+.pf-v5-c-login__main {
+  border-radius: 22px;
+  border: 1px solid rgba(11, 16, 32, 0.06);
+  box-shadow: 0 24px 60px -24px rgba(11, 16, 32, 0.35);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px);
+  overflow: hidden;
+}
+
+.pf-v5-c-login__main::before {
+  content: "";
+  display: block;
+  height: 4px;
+  background: var(--resana-flow);
+}
+
+#kc-header-wrapper,
+.pf-v5-c-login__header #kc-header-wrapper {
+  font-size: 0;
+  height: 56px;
+  background: url("../img/resana-logo.svg") center / contain no-repeat;
+  margin-block: 1.25rem;
+}
+
+html[lang="fa"] #kc-header-wrapper {
+  background-image: url("../img/resana-logo-fa.svg");
+}
+
+.pf-v5-c-button.pf-m-primary {
+  background: linear-gradient(135deg, var(--resana-violet), #6d28d9);
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 8px 20px -10px rgba(139, 92, 246, 0.8);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px -10px rgba(139, 92, 246, 0.9);
+}
+
+.pf-v5-c-form-control {
+  border-radius: 12px;
+}
+
+.pf-v5-c-form-control:focus-within {
+  --pf-v5-c-form-control--focus--after--BorderBottomColor: var(--resana-violet);
+  outline: 3px solid rgba(139, 92, 246, 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  .login-pf body,
+  .pf-v5-c-login {
+    background:
+      radial-gradient(60rem 40rem at 10% -10%, rgba(255, 154, 77, 0.16), transparent 60%),
+      radial-gradient(50rem 40rem at 110% 10%, rgba(56, 189, 248, 0.14), transparent 60%),
+      var(--resana-ink);
+  }
+
+  .pf-v5-c-login__main {
+    background: rgba(17, 24, 44, 0.86);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  #kc-header-wrapper {
+    background-image: url("../img/resana-logo-on-dark.svg");
+  }
+
+  html[lang="fa"] #kc-header-wrapper {
+    background-image: url("../img/resana-logo-fa-on-dark.svg");
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-v5-c-button.pf-m-primary {
+    transition: none;
+  }
+}
