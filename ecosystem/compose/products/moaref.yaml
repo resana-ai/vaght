@@ -1,0 +1,91 @@
+# Moaref (employee referrals) on the shared Resana Core.
+#   web     http://moaref.localhost:3300      share pages  http://moaref.localhost:8310
+#   API     http://moaref-api.localhost:8300
+x-moaref-image: &image
+  image: ${MOAREF_REGISTRY:-ghcr.io/resana-ai/moaref}/api:${MOAREF_TAG:-dev}
+x-moaref-env: &env
+  MOAREF_ENV: dev
+  MOAREF_PUBLIC_URL: http://moaref.localhost:3300
+  MOAREF_WEB_URL: http://moaref.localhost:3300
+  MOAREF_SHARE_URL: http://moaref.localhost:8310
+  MOAREF_DATABASE_URL: postgresql+asyncpg://moaref:moaref@postgres:5432/moaref
+  MOAREF_REDIS_URL: redis://valkey:6379/30
+  MOAREF_KAFKA_BOOTSTRAP: redpanda:9092
+  MOAREF_OIDC_ISSUER: http://core.localhost:8080
+  MOAREF_OIDC_JWKS_URL: http://core.localhost:8080/.well-known/jwks.json
+  MOAREF_PLATFORM_MODE: http
+  MOAREF_PLATFORM_API_URL: http://core.localhost:8080/platform/v1
+  MOAREF_PLATFORM_TOKEN_URL: http://core.localhost:8080/oauth/token
+  MOAREF_PLATFORM_CLIENT_ID: moaref
+  MOAREF_PLATFORM_CLIENT_SECRET: moaref-dev-secret
+  MOAREF_CORE_REGISTER: "true"
+  MOAREF_ORG_MEMBERS_JOIN: "true"
+  MOAREF_GATEWAY_BASE_URL: http://moaref-api:8000
+  MOAREF_MCP_ALLOWED_HOSTS: '["moaref-api:8000", "moaref-api.localhost:8300", "localhost:8300", "localhost:8000"]'
+  MOAREF_SECRET_KEY: dev-only-secret-key-dev-only-secret-key
+  MOAREF_INTERNAL_TOKEN: dev-only-internal-token-dev-only-internal
+  MOAREF_SHARE_API_URL: http://moaref-api:8000
+  MOAREF_SHARE_WEB_URL: http://moaref.localhost:3300
+  MOAREF_SHARE_SHARE_URL: http://moaref.localhost:8310
+  MOAREF_SHARE_REDIS_URL: redis://valkey:6379/31
+  MOAREF_SHARE_INTERNAL_TOKEN: dev-only-internal-token-dev-only-internal
+  MOAREF_SHARE_SECRET_KEY: dev-only-share-secret-dev-only-share-secret
+x-moaref: &moaref
+  restart: unless-stopped
+  environment: *env
+  depends_on:
+    moaref-migrate: { condition: service_completed_successfully }
+    core: { condition: service_healthy }
+    redpanda-init: { condition: service_completed_successfully }
+
+services:
+  moaref-migrate:
+    <<: *image
+    environment: *env
+    command: ["moaref_api.migrate", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  moaref-api:
+    <<: [*moaref, *image]
+    command: ["moaref_api"]
+    ports: ["${MOAREF_API_PORT:-8300}:8000"]
+    networks:
+      default:
+        aliases: [moaref-api.localhost]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      retries: 60
+
+  moaref-worker: # outbox relay, Kadr/Pazira/Core consumers, ATS deliveries
+    <<: [*moaref, *image]
+    command: ["moaref_api.worker"]
+
+  moaref-share:
+    <<: *moaref
+    image: ${MOAREF_REGISTRY:-ghcr.io/resana-ai/moaref}/share:${MOAREF_TAG:-dev}
+    command: ["moaref_share"]
+    ports: ["${MOAREF_SHARE_PORT:-8310}:8080"]
+
+  moaref-web:
+    image: ${MOAREF_REGISTRY:-ghcr.io/resana-ai/moaref}/web:${MOAREF_TAG:-dev}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://moaref-api:8000
+      APP_URL: http://moaref.localhost:3300
+      OIDC_ISSUER: http://core.localhost:8080
+      RESANA_COPILOT_URL: http://core.localhost:8080/copilot
+      OIDC_CLIENT_ID: moaref-web
+      OIDC_CLIENT_SECRET: moaref-web-dev-secret
+      OIDC_SCOPES: >-
+        openid profile moaref.programs:read moaref.programs:write moaref.jobs:read moaref.jobs:write
+        moaref.campaigns:read moaref.campaigns:write moaref.members:read moaref.members:write
+        moaref.referrals:read moaref.referrals:write moaref.me:read moaref.me:write
+        moaref.rewards:read moaref.rewards:write moaref.payroll:read moaref.payroll:write
+        moaref.ats:read moaref.ats:write moaref.settings:read moaref.settings:write moaref.reports:read
+      SESSION_SECRET: dev-only-session-secret-dev-only-session
+    ports: ["${MOAREF_WEB_PORT:-3300}:3000"]
+    depends_on:
+      moaref-api: { condition: service_healthy }
