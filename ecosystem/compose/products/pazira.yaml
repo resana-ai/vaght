@@ -1,0 +1,101 @@
+# Pazira (onboarding) on the shared Resana Core.
+#   web     http://pazira.localhost:3200      new-hire portal  http://pazira.localhost:3210/welcome
+#   API     http://pazira-api.localhost:8200  (Core's gateway calls http://pazira-api:8000)
+# Signed contracts go to the object-locked `pazira` bucket on the shared MinIO.
+x-pazira-image: &image
+  image: ${PAZIRA_REGISTRY:-ghcr.io/resana-ai/pazir}/api:${PAZIRA_TAG:-dev}
+x-pazira-env: &env
+  PAZIRA_ENV: dev
+  PAZIRA_PUBLIC_URL: http://pazira.localhost:3200
+  PAZIRA_WEB_URL: http://pazira.localhost:3200
+  PAZIRA_PORTAL_URL: http://pazira.localhost:3210/welcome
+  PAZIRA_DATABASE_URL: postgresql+asyncpg://pazira:pazira@postgres:5432/pazira
+  PAZIRA_REDIS_URL: redis://valkey:6379/20
+  PAZIRA_KAFKA_BOOTSTRAP: redpanda:9092
+  PAZIRA_OIDC_ISSUER: http://core.localhost:8080
+  PAZIRA_OIDC_JWKS_URL: http://core.localhost:8080/.well-known/jwks.json
+  PAZIRA_PLATFORM_MODE: http
+  PAZIRA_PLATFORM_API_URL: http://core.localhost:8080/platform/v1
+  PAZIRA_PLATFORM_TOKEN_URL: http://core.localhost:8080/oauth/token
+  PAZIRA_PLATFORM_CLIENT_ID: pazira
+  PAZIRA_PLATFORM_CLIENT_SECRET: pazira-dev-secret
+  PAZIRA_CORE_REGISTER: "true"
+  PAZIRA_GATEWAY_BASE_URL: http://pazira-api:8000
+  PAZIRA_MCP_ALLOWED_HOSTS: '["pazira-api:8000", "pazira-api.localhost:8200", "localhost:8200", "localhost:8000"]'
+  PAZIRA_SECRET_KEY: dev-only-secret-key-dev-only-secret-key
+  PAZIRA_LOG_LEVEL: INFO
+  PAZIRA_STORAGE_MODE: s3
+  PAZIRA_S3_ENDPOINT: http://minio:9000
+  PAZIRA_S3_REGION: ir-thr-1
+  PAZIRA_S3_BUCKET: pazira
+  PAZIRA_S3_ACCESS_KEY: resana
+  PAZIRA_S3_SECRET_KEY: dev-only-minio-secret
+x-pazira: &pazira
+  restart: unless-stopped
+  environment: *env
+  depends_on:
+    pazira-migrate: { condition: service_completed_successfully }
+    core: { condition: service_healthy }
+    redpanda-init: { condition: service_completed_successfully }
+    minio-init: { condition: service_completed_successfully }
+
+services:
+  pazira-migrate:
+    <<: *image
+    environment: *env
+    command: ["pazira_api.migrate", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  pazira-api:
+    <<: [*pazira, *image]
+    command: ["pazira_api"]
+    ports: ["${PAZIRA_API_PORT:-8200}:8000"]
+    networks:
+      default:
+        aliases: [pazira-api.localhost]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      retries: 60
+
+  pazira-journeys: # journey timers, the outbox relay and the Kadr/Fori/Core event consumers
+    <<: *pazira
+    image: ${PAZIRA_REGISTRY:-ghcr.io/resana-ai/pazir}/journeys:${PAZIRA_TAG:-dev}
+    command: ["pazira_journeys"]
+
+  pazira-web:
+    image: ${PAZIRA_REGISTRY:-ghcr.io/resana-ai/pazir}/web:${PAZIRA_TAG:-dev}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://pazira-api:8000
+      APP_URL: http://pazira.localhost:3200
+      OIDC_ISSUER: http://core.localhost:8080
+      RESANA_COPILOT_URL: http://core.localhost:8080/copilot
+      OIDC_CLIENT_ID: pazira-web
+      OIDC_CLIENT_SECRET: pazira-web-dev-secret
+      OIDC_SCOPES: >-
+        openid profile pazira.new_hires:read pazira.new_hires:write pazira.templates:read
+        pazira.templates:write pazira.contracts:read pazira.contracts:write pazira.documents:read
+        pazira.documents:write pazira.tasks:read pazira.tasks:write pazira.checkins:read
+        pazira.checkins:write pazira.probation:read pazira.probation:write pazira.settings:read
+        pazira.settings:write pazira.reports:read
+      SESSION_SECRET: dev-only-session-secret-dev-only-session
+    ports: ["${PAZIRA_WEB_PORT:-3200}:3000"]
+    depends_on:
+      pazira-api: { condition: service_healthy }
+
+  pazira-portal:
+    image: ${PAZIRA_REGISTRY:-ghcr.io/resana-ai/pazir}/portal:${PAZIRA_TAG:-dev}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://pazira-api:8000
+      APP_URL: http://pazira.localhost:3210/welcome
+      OIDC_ISSUER: http://core.localhost:8080
+      OIDC_CLIENT_ID: pazira-portal # a public client: PKCE, no secret
+      OIDC_SCOPES: openid profile pazira.portal:read pazira.portal:write
+      SESSION_SECRET: dev-only-portal-secret-dev-only-portal-secret
+    ports: ["${PAZIRA_PORTAL_PORT:-3210}:3000"]
+    depends_on:
+      pazira-api: { condition: service_healthy }
