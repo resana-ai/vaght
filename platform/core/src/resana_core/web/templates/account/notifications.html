@@ -1,0 +1,16 @@
+{% extends "account/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field %}
+{% block title %}{{ t('account.notifications') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('account.notifications') }}</h1><p class="section-sub">{{ t('account.notifications_lead') }}</p></div>
+{{ alerts(notice=notice) }}
+<form class="card" method="post" action="/account/notifications">
+  {{ csrf_field(csrf) }}
+  <div class="stack">
+  {% for kind in kinds %}
+    <label class="check"><input type="checkbox" name="kind_{{ kind }}" {{ 'checked' if kind in enabled }}><span><strong>{{ t('notify.' ~ kind) }}</strong><br><span class="faint">{{ t('notify.' ~ kind ~ '_hint') }}</span></span></label>
+  {% endfor %}
+  </div>
+  <button class="btn mt" type="submit">{{ t('common.save') }}</button>
+</form>
+{% endblock %}

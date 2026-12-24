@@ -1,0 +1,13 @@
+{% extends "account/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field %}
+{% block title %}{{ t('account.resume') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('account.resume') }}</h1><p class="section-sub">{{ t('resume.lead') }}</p></div>
+{{ alerts(error=error, notice=notice) }}
+<form class="card" method="post" action="/account/resume" enctype="multipart/form-data">
+  {{ csrf_field(csrf) }}
+  {% if current %}<div class="alert info"><span class="dot"></span><span>{{ t('resume.current', name=current.name, when=t.date(current.created_at)) }}</span></div>{% endif %}
+  <div class="field"><label for="resume">{{ t('resume.file') }}</label><input class="input" id="resume" name="resume" type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" required data-filename="resume-name"><span class="hint" id="resume-name">{{ t('resume.types') }}</span></div>
+  <button class="btn" type="submit">{{ t('resume.upload') }}</button>
+</form>
+{% endblock %}

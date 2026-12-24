@@ -1,0 +1,35 @@
+{% extends "account/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field %}
+{% block title %}{{ t('account.profile') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('account.hello', name=user.name.split(' ')[0]) }}</h1><p class="section-sub">{{ t('account.profile_lead', brand=brand) }}</p></div>
+{{ alerts(error=error, notice=notice) }}
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('account.workspaces') }}</h2><p>{{ t('account.workspaces_lead') }}</p></div><a class="btn sm secondary" href="/orgs/new">{{ t('account.new_org') }}</a></div>
+  {% if memberships %}
+  <div class="stack">
+  {% for m in memberships %}
+    <a class="job-card" href="/orgs/{{ m.id }}">
+      <span class="org-mark">{{ m.name|initial }}</span>
+      <div><h3>{{ m.name_en if lang == 'en' and m.name_en else m.name }}</h3><div class="meta"><span class="badge violet">{{ t('roles.' ~ m.role) }}</span>{% if m.verified %}<span class="badge green">{{ t('org.verified') }}</span>{% endif %}{% for p in m.plans %}<span class="badge">{{ t('billing.plan_short', plan=(p.name_fa if lang == 'fa' else p.name_en)) }}</span>{% endfor %}</div></div>
+      <span class="go btn sm ghost">{{ t('common.open') }}</span>
+    </a>
+  {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty"><div class="art"></div><p>{{ t('account.no_workspaces') }}</p><a class="btn" href="/orgs/new">{{ t('account.new_org') }}</a></div>
+  {% endif %}
+</div>
+<form class="card" method="post" action="/account">
+  {{ csrf_field(csrf) }}
+  <div class="card-head"><div><h2>{{ t('account.personal') }}</h2><p>{{ t('account.personal_lead') }}</p></div></div>
+  <div class="grid-2">
+    <div class="field"><label for="name">{{ t('auth.full_name') }}</label><input class="input" id="name" name="name" value="{{ user.name }}" required></div>
+    <div class="field"><label for="email">{{ t('auth.email') }}</label><input class="input" id="email" value="{{ user.email }}" dir="ltr" disabled><span class="hint">{{ t('account.email_verified') if user.email_verified_at else t('account.email_unverified') }}</span></div>
+    <div class="field"><label for="phone">{{ t('account.phone') }}</label><input class="input" id="phone" name="phone" value="{{ user.phone or '' }}" dir="ltr" inputmode="tel" placeholder="0912 000 0000"></div>
+    <div class="field"><label for="locale">{{ t('account.language') }}</label><select class="input" id="locale" name="locale"><option value="fa" {{ 'selected' if user.locale == 'fa' }}>فارسی</option><option value="en" {{ 'selected' if user.locale == 'en' }}>English</option></select></div>
+    <div class="field"><label for="timezone">{{ t('account.timezone') }}</label><select class="input" id="timezone" name="timezone">{% for tz in ['Asia/Tehran', 'Europe/Istanbul', 'Asia/Dubai', 'Europe/Berlin', 'Europe/London', 'America/Toronto', 'UTC'] %}<option value="{{ tz }}" {{ 'selected' if user.timezone == tz }}>{{ tz }}</option>{% endfor %}</select></div>
+  </div>
+  <button class="btn" type="submit">{{ t('common.save') }}</button>
+</form>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "account/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field, password %}
+{% block title %}{{ t('account.security') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('account.security') }}</h1><p class="section-sub">{{ t('account.security_lead') }}</p></div>
+{{ alerts(error=error, notice=notice) }}
+<form class="card" method="post" action="/account/password">
+  {{ csrf_field(csrf) }}
+  <div class="card-head"><div><h2>{{ t('account.password_title') }}</h2><p>{{ t('account.password_lead') if user.password_hash else t('account.password_set_lead') }}</p></div></div>
+  <div class="grid-2">
+    {% if user.password_hash %}{{ password("current", "current_password", t('account.current_password'), t) }}{% endif %}
+    {{ password("new", "new_password", t('auth.new_password'), t, autocomplete="new-password", hint=t('auth.password_hint')) }}
+  </div>
+  <button class="btn" type="submit">{{ t('account.update_password') }}</button>
+</form>
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('account.phone_title') }}</h2><p>{{ t('account.phone_lead') }}</p></div></div>
+  {% if user.phone %}<p><strong class="ltr">{{ user.phone }}</strong> {% if user.phone_verified_at %}<span class="badge green">{{ t('account.phone_verified') }}</span>{% else %}<span class="badge">{{ t('account.phone_unverified') }}</span>{% endif %}</p>{% else %}<p class="faint">{{ t('account.phone_none') }}</p>{% endif %}
+  {% if phone_pending %}
+  <form method="post" action="/account/phone/verify">
+    {{ csrf_field(csrf) }}
+    <p>{{ t('account.phone_code_sent', phone=phone_pending) }}</p>
+    <label class="field"><span>{{ t('account.phone_code') }}</span><input name="code" inputmode="numeric" autocomplete="one-time-code" class="ltr" required></label>
+    <button class="btn" type="submit">{{ t('account.phone_confirm') }}</button>
+  </form>
+  {% else %}
+  <form method="post" action="/account/phone">
+    {{ csrf_field(csrf) }}
+    <label class="field"><span>{{ t('account.phone_label') }}</span><input name="phone" type="tel" autocomplete="tel" class="ltr" value="{{ user.phone or '' }}" required></label>
+    <button class="btn secondary" type="submit">{{ t('account.phone_send') }}</button>
+  </form>
+  {% endif %}
+</div>
+{% if linked %}
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('account.linked_title') }}</h2><p>{{ t('account.linked_lead') }}</p></div></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>{{ t('account.linked_provider') }}</th><th>{{ t('auth.email') }}</th><th>{{ t('account.last_seen') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for f in linked %}
+      <tr>
+        <td><strong>{{ providers.get(f.provider, f.provider) }}</strong></td>
+        <td class="ltr">{{ f.email or '—' }}</td>
+        <td>{{ t.datetime(f.last_login_at, user.timezone) }}</td>
+        <td><form method="post" action="/account/linked/{{ f.id }}/unlink" data-confirm="{{ t('account.unlink_confirm') }}">{{ csrf_field(csrf) }}<button class="btn sm ghost" type="submit">{{ t('account.unlink') }}</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('account.sessions') }}</h2><p>{{ t('account.sessions_lead') }}</p></div>
+    <form method="post" action="/account/sessions/revoke-others" data-confirm="{{ t('account.revoke_others_confirm') }}">{{ csrf_field(csrf) }}<button class="btn sm secondary" type="submit">{{ t('account.revoke_others') }}</button></form>
+  </div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>{{ t('account.device') }}</th><th>{{ t('account.last_seen') }}</th><th>{{ t('account.method') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for s in sessions %}
+      <tr>
+        <td><strong class="ltr">{{ (s.user_agent or '—')[:60] }}</strong><div class="faint ltr">{{ s.ip or '' }}</div></td>
+        <td>{{ t.datetime(s.last_seen_at, user.timezone) }}</td>
+        <td><span class="badge">{{ t('auth.method.' ~ s.auth_method) }}</span></td>
+        <td>{% if s.id == current %}<span class="badge green">{{ t('account.this_device') }}</span>{% else %}<form method="post" action="/account/sessions/{{ s.id }}/revoke">{{ csrf_field(csrf) }}<button class="btn sm ghost" type="submit">{{ t('account.revoke') }}</button></form>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

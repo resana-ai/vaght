@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{% block content %}
+<div class="shell">
+  <aside class="side" aria-label="{{ t('account.nav') }}">
+    <div class="org-card">{{ avatar(user.id, user.name) }}<div><strong>{{ user.name }}</strong><div class="faint ltr">{{ user.email }}</div></div></div>
+    <a href="/account" class="{{ 'active' if section == 'profile' }}">{{ t('account.profile') }}</a>
+    <a href="/account/security" class="{{ 'active' if section == 'security' }}">{{ t('account.security') }}</a>
+    <a href="/account/notifications" class="{{ 'active' if section == 'notifications' }}">{{ t('account.notifications') }}</a>
+    <a href="/account/calendar" class="{{ 'active' if section == 'calendar' }}">{{ t('account.calendar') }}</a>
+    <a href="/account/apps" class="{{ 'active' if section == 'apps' }}">{{ t('account.apps') }}</a>
+    <span class="side-title">{{ t('account.candidate') }}</span>
+    <a href="/account/applications" class="{{ 'active' if section == 'applications' }}">{{ t('account.applications') }}</a>
+    <a href="/account/resume" class="{{ 'active' if section == 'resume' }}">{{ t('account.resume') }}</a>
+    <a href="/account/privacy" class="{{ 'active' if section == 'privacy' }}">{{ t('account.privacy') }}</a>
+  </aside>
+  <section class="stack">{% block panel %}{% endblock %}</section>
+</div>
+{% endblock %}

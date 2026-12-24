@@ -1,0 +1,47 @@
+{% extends "account/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field %}
+{% block title %}{{ t('account.calendar') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('account.calendar') }}</h1><p class="section-sub">{{ t('calendar.lead') }}</p></div>
+{{ alerts(error=error, notice=notice) }}
+<form class="card" method="post" action="/account/calendar">
+  {{ csrf_field(csrf) }}
+  <div class="card-head"><div><h2>{{ t('calendar.hours') }}</h2><p>{{ t('calendar.hours_lead') }}</p></div></div>
+  <input type="hidden" name="timezone" value="{{ availability.timezone }}">
+  <div class="table-wrap"><table class="table">
+    <tbody>
+    {% for day in weekdays %}
+      {% set windows = availability.weekly.get(day, []) %}
+      <tr>
+        <td><label class="check"><input type="checkbox" name="{{ day }}_on" {{ 'checked' if windows }}><span>{{ t('weekday.' ~ day) }}</span></label></td>
+        <td><input class="input ltr" type="time" name="{{ day }}_from" value="{{ windows[0][0] if windows else '09:00' }}" aria-label="{{ t('calendar.from') }}"></td>
+        <td><input class="input ltr" type="time" name="{{ day }}_to" value="{{ windows[0][1] if windows else '17:00' }}" aria-label="{{ t('calendar.to') }}"></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <button class="btn mt" type="submit">{{ t('common.save') }}</button>
+</form>
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('calendar.time_off') }}</h2><p>{{ t('calendar.time_off_lead') }}</p></div></div>
+  {% for block in availability.time_off %}
+  <div class="row spread"><span>{{ t.datetime(block.start|fromiso, user.timezone) }} → {{ t.datetime(block.end|fromiso, user.timezone) }} <span class="faint">{{ block.note }}</span></span>
+  <form method="post" action="/account/calendar/time-off/{{ loop.index0 }}/delete">{{ csrf_field(csrf) }}<button class="btn sm ghost" type="submit">{{ t('common.remove') }}</button></form></div>
+  {% endfor %}
+  <form method="post" action="/account/calendar/time-off" class="grid-2 mt">
+    {{ csrf_field(csrf) }}
+    <div class="field"><label for="start">{{ t('calendar.from') }}</label><input class="input ltr" id="start" type="datetime-local" name="start" required></div>
+    <div class="field"><label for="end">{{ t('calendar.to') }}</label><input class="input ltr" id="end" type="datetime-local" name="end" required></div>
+    <div class="field"><label for="note">{{ t('calendar.note') }}</label><input class="input" id="note" name="note" maxlength="120"></div>
+    <div class="field"><label>&nbsp;</label><button class="btn secondary" type="submit">{{ t('calendar.add_time_off') }}</button></div>
+  </form>
+</div>
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('calendar.feed') }}</h2><p>{{ t('calendar.feed_lead') }}</p></div></div>
+  {% if feed_url %}
+  <div class="copy"><input class="input" id="feed" value="{{ feed_url }}" readonly dir="ltr"><button class="btn secondary" type="button" data-copy="feed" data-done="{{ t('common.copied') }}">{{ t('common.copy') }}</button></div>
+  <p class="faint">{{ t('calendar.feed_once') }}</p>
+  {% endif %}
+  <form method="post" action="/account/calendar/feed" class="mt">{{ csrf_field(csrf) }}<button class="btn secondary" type="submit">{{ t('calendar.feed_rotate') if has_feed else t('calendar.feed_create') }}</button></form>
+</div>
+{% endblock %}

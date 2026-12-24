@@ -1,0 +1,27 @@
+{% extends "account/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field, status_badge %}
+{% block title %}{{ t('account.applications') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('account.applications') }}</h1><p class="section-sub">{{ t('market.my_lead') }}</p></div>
+{{ alerts(notice=notice) }}
+{% if rows %}
+{% for app, job, org in rows %}
+<div class="card">
+  <div class="card-head">
+    <div><h2><a href="/jobs/{{ job.id }}">{{ job.title_en if lang == 'en' and job.title_en else job.title }}</a></h2><p>{{ org.name_en if lang == 'en' and org.name_en else org.name }} · {{ t('market.applied_on', when=t.date(app.created_at)) }}</p></div>
+    {{ status_badge(app.status, t) }}
+  </div>
+  {% if app.status not in ('withdrawn', 'rejected') %}
+  {% set current = steps.index(app.status) if app.status in steps else 0 %}
+  <div class="steps">{% for step in steps %}<div class="step {{ 'done' if loop.index0 < current }} {{ 'now' if loop.index0 == current }}">{{ t('status.' ~ step) }}</div>{% endfor %}</div>
+  {% endif %}
+  <div class="timeline mt">{% for item in app.timeline|reverse %}<span>{{ t('status.' ~ item.status) }} · {{ t.datetime(item.at|fromiso, user.timezone) }}</span>{% endfor %}</div>
+  {% if app.status not in ('withdrawn', 'hired', 'rejected') %}
+  <form method="post" action="/account/applications/{{ app.id }}/withdraw" class="mt" data-confirm="{{ t('market.withdraw_confirm') }}">{{ csrf_field(csrf) }}<button class="btn sm secondary" type="submit">{{ t('market.withdraw') }}</button></form>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<div class="card empty"><div class="art"></div><p>{{ t('market.no_applications') }}</p><a class="btn" href="/jobs">{{ t('market.browse') }}</a></div>
+{% endif %}
+{% endblock %}

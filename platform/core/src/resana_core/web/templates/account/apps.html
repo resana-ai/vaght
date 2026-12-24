@@ -1,0 +1,21 @@
+{% extends "account/layout.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}{{ t('account.apps') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('account.apps') }}</h1><p class="section-sub">{{ t('apps.lead') }}</p></div>
+<div class="card">
+  {% if grants %}
+  <div class="stack">
+  {% for consent, client in grants %}
+    <div class="row spread">
+      <div class="person"><span class="client-logo">{{ client.name|initial }}</span><div><strong>{{ client.name }}</strong><small>{{ t('apps.granted', when=t.date(consent.granted_at)) }} · {{ t('apps.agent') if client.kind in ('agent', 'public') else t('apps.app') }}</small>
+      <div class="meta row">{% for s in consent.scopes if s not in ('openid', 'profile', 'email') %}<span class="badge">{{ catalog[s]['description_fa'] if s in catalog and lang == 'fa' else (catalog[s]['description_en'] if s in catalog else s) }}</span>{% endfor %}</div></div></div>
+      <form method="post" action="/account/apps/{{ client.id }}/revoke" data-confirm="{{ t('apps.revoke_confirm', client=client.name) }}">{{ csrf_field(csrf) }}<button class="btn sm secondary" type="submit">{{ t('apps.revoke') }}</button></form>
+    </div>
+  {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty"><div class="art"></div><p>{{ t('apps.empty') }}</p></div>
+  {% endif %}
+</div>
+{% endblock %}
