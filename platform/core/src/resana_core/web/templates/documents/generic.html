@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="{{ 'fa' if rtl else 'en' }}" dir="{{ 'rtl' if rtl else 'ltr' }}">
+<head><meta charset="utf-8"><title>{{ title }}</title></head>
+<body>
+<h1>{{ title }}</h1>
+{% for section in sections %}
+<section>
+  <h3>{{ section.label }}</h3>
+  {% if section.text %}<p>{{ section.text }}</p>{% endif %}
+  {% if section['items'] %}<ul>{% for item in section['items'] %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+  {% if section.rows %}<table>{% for k, v in section.rows %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}</table>{% endif %}
+</section>
+{% endfor %}
+</body>
+</html>
