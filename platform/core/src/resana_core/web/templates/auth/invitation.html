@@ -1,0 +1,25 @@
+{% extends "auth/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field, password %}
+{% block title %}{{ t('invite.title') }}{% endblock %}
+{% block box %}
+<div class="org-card"><span class="org-mark">{{ org.name|initial }}</span><div><strong>{{ org.name_en if lang == 'en' and org.name_en else org.name }}</strong><div class="faint">{{ t('roles.' ~ invitation.role) }}</div></div></div>
+<h2>{{ t('invite.title') }}</h2>
+<p class="lead">{{ t('invite.lead', org=(org.name_en if lang == 'en' and org.name_en else org.name), role=t('roles.' ~ invitation.role)) }}</p>
+{{ alerts(error=error) }}
+{% if user and not mismatch %}
+<form method="post" action="/invitations/{{ token }}/accept">{{ csrf_field(csrf) }}<button class="btn block flow" type="submit">{{ t('invite.accept') }}</button></form>
+{% elif user and mismatch %}
+<div class="alert info"><span class="dot"></span><span>{{ t('invite.mismatch', email=invitation.email) }}</span></div>
+<form method="post" action="/signout">{{ csrf_field(csrf) }}<button class="btn block secondary" type="submit">{{ t('nav.signout') }}</button></form>
+{% elif has_account %}
+<a class="btn block" href="/signin?next={{ next_url|urlencode }}&email={{ invitation.email|urlencode }}">{{ t('invite.signin_to_accept') }}</a>
+{% else %}
+<form method="post" action="/invitations/{{ token }}/signup" class="stack">
+  {{ csrf_field(csrf) }}
+  <div class="field"><label>{{ t('auth.email') }}</label><input class="input" value="{{ invitation.email }}" dir="ltr" disabled></div>
+  <div class="field"><label for="name">{{ t('auth.full_name') }}</label><input class="input" id="name" name="name" required minlength="2" value="{{ invitation.name or '' }}"></div>
+  {{ password("password", "password", t('auth.password'), t, autocomplete="new-password", hint=t('auth.password_hint')) }}
+  <button class="btn block flow" type="submit">{{ t('invite.create_and_join') }}</button>
+</form>
+{% endif %}
+{% endblock %}

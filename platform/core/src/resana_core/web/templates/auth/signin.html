@@ -1,0 +1,29 @@
+{% extends "auth/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field, federated, password %}
+{% block title %}{{ t('auth.signin_title') }}{% endblock %}
+{% block box %}
+<h2>{{ t('auth.signin_title') }}</h2>
+<p class="lead">{{ t('auth.signin_lead', brand=brand) }}</p>
+{{ alerts(error=error, notice=notice) }}
+{{ federated(login_providers, next, t) }}
+<form method="post" action="/signin" class="stack" novalidate>
+  {{ csrf_field(csrf) }}
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="field">
+    <label for="email">{{ t('auth.email') }}</label>
+    <input class="input" id="email" name="email" type="email" autocomplete="username" dir="ltr" required value="{{ email }}" autofocus>
+  </div>
+  {{ password("password", "password", t('auth.password'), t) }}
+  <div class="row spread"><span></span><a class="faint" href="/forgot{{ '?email=' ~ email|urlencode if email }}">{{ t('auth.forgot') }}</a></div>
+  <button class="btn block" type="submit">{{ t('auth.signin_button') }}</button>
+</form>
+<div class="divider">{{ t('auth.or') }}</div>
+<form method="post" action="/signin/code" class="stack">
+  {{ csrf_field(csrf) }}
+  <input type="hidden" name="next" value="{{ next }}">
+  <input type="hidden" name="email" value="{{ email }}" id="code-email">
+  <button class="btn block secondary" type="submit" formnovalidate data-keep>{{ t('auth.email_me_code') }}</button>
+</form>
+<p class="switch-line">{{ t('auth.no_account') }} <a href="/signup{{ '?next=' ~ next|urlencode if next }}">{{ t('auth.create_account') }}</a></p>
+<script src="/static/signin.js" defer></script>
+{% endblock %}

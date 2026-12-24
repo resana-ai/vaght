@@ -1,0 +1,18 @@
+{% extends "auth/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field, password %}
+{% block title %}{{ t('auth.reset_title') }}{% endblock %}
+{% block box %}
+<h2>{{ t('auth.reset_title') }}</h2>
+<p class="lead">{{ t('auth.reset_lead', email=email) }}</p>
+{{ alerts(error=error) }}
+<form method="post" action="/reset" class="stack">
+  {{ csrf_field(csrf) }}
+  <input type="hidden" name="email" value="{{ email }}">
+  <div class="field">
+    <label for="code">{{ t('auth.code_label') }}</label>
+    <input class="input code-single" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required dir="ltr" autofocus>
+  </div>
+  {{ password("password", "password", t('auth.new_password'), t, autocomplete="new-password", hint=t('auth.password_hint')) }}
+  <button class="btn block" type="submit">{{ t('auth.reset_button') }}</button>
+</form>
+{% endblock %}

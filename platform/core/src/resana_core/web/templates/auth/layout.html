@@ -1,0 +1,40 @@
+{% from "_macros.html" import logo, langswitch, alerts, csrf_field %}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0B1020">
+<title>{% block title %}{{ t('auth.signin_title') }}{% endblock %} · {{ brand }}</title>
+<link rel="icon" href="/static/img/resana-favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<div class="auth">
+  <section class="auth-art" aria-hidden="true">
+    <a class="brand" href="/"><img src="/static/img/{{ 'resana-logo-fa-on-dark.svg' if lang == 'fa' else 'resana-logo-on-dark.svg' }}" alt="" width="96" height="39"></a>
+    <div>
+      <h1>{{ t('auth.art_title') }}</h1>
+      <p>{{ t('auth.art_body') }}</p>
+      <ul class="auth-points">
+        <li>{{ t('auth.art_point_1') }}</li>
+        <li>{{ t('auth.art_point_2') }}</li>
+        <li>{{ t('auth.art_point_3') }}</li>
+      </ul>
+    </div>
+    <div class="auth-foot">{{ t('footer.tagline', brand=brand) }}</div>
+  </section>
+  <section class="auth-panel">
+    <div class="auth-top">
+      <a class="brand" href="/" aria-label="{{ brand }}">{{ logo(lang) }}</a>
+      {{ langswitch(lang, lang_fa, lang_en) }}
+    </div>
+    <div class="auth-box fade-in">
+      {% block box %}{% endblock %}
+    </div>
+  </section>
+</div>
+</body>
+</html>
