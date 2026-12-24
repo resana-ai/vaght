@@ -1,0 +1,45 @@
+{% macro alerts(error=None, notice=None, info=None) %}
+{% if error %}<div class="alert error" role="alert"><span class="dot"></span><span>{{ error }}</span></div>{% endif %}
+{% if notice %}<div class="alert notice" role="status"><span class="dot"></span><span>{{ notice }}</span></div>{% endif %}
+{% if info %}<div class="alert info" role="status"><span class="dot"></span><span>{{ info }}</span></div>{% endif %}
+{% endmacro %}
+
+{% macro avatar(id, name, size="") %}<span class="avatar {{ size }} {{ avatar_class(id) }}" aria-hidden="true">{{ name|initial }}</span>{% endmacro %}
+
+{% macro federated(providers, next, t) %}
+{% if providers %}
+<div class="stack federated">
+  {% for key, label in providers %}
+  <a class="btn block secondary" href="/signin/{{ key }}{{ '?next=' ~ next|urlencode if next }}" data-provider="{{ key }}">{{ t('auth.continue_with', provider=label) }}</a>
+  {% endfor %}
+</div>
+<div class="divider">{{ t('auth.or') }}</div>
+{% endif %}
+{% endmacro %}
+
+{% macro csrf_field(csrf) %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+
+{% macro password(id, name, label, t, autocomplete="current-password", hint=None) %}
+<div class="field">
+  <label for="{{ id }}">{{ label }}</label>
+  <div class="password-wrap">
+    <input class="input" id="{{ id }}" name="{{ name }}" type="password" autocomplete="{{ autocomplete }}" dir="ltr" required minlength="{{ 10 if autocomplete == 'new-password' else 1 }}">
+    <button type="button" class="linkish reveal" data-reveal="{{ id }}" data-show="{{ t('auth.show') }}" data-hide="{{ t('auth.hide') }}">{{ t('auth.show') }}</button>
+  </div>
+  {% if hint %}<span class="hint">{{ hint }}</span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro logo(lang) %}
+<img class="logo-light" src="/static/img/{{ 'resana-logo-fa.svg' if lang == 'fa' else 'resana-logo.svg' }}" alt="" width="96" height="39">
+<img class="logo-dark" src="/static/img/{{ 'resana-logo-fa-on-dark.svg' if lang == 'fa' else 'resana-logo-on-dark.svg' }}" alt="" width="96" height="39">
+{% endmacro %}
+
+{% macro langswitch(lang, lang_fa, lang_en) %}
+<nav class="lang" aria-label="Language"><a href="{{ lang_fa }}" class="{{ 'on' if lang == 'fa' }}" hreflang="fa" lang="fa">فا</a><a href="{{ lang_en }}" class="{{ 'on' if lang == 'en' }}" hreflang="en" lang="en">EN</a></nav>
+{% endmacro %}
+
+{% macro status_badge(status, t) %}
+{% set tone = {"submitted": "sky", "viewed": "sky", "in_review": "violet", "interview": "violet", "offer": "amber", "hired": "green", "rejected": "red", "withdrawn": "", "pending": "amber", "approved": "green", "active": "green", "invited": "amber", "disabled": "red", "error": "red", "revoked": "", "paid": "green", "failed": "red", "cancelled": "", "open": "amber", "scheduled": "amber", "blocked": "red", "completed": "green", "published": "green", "closed": "", "paused": "amber"}.get(status, "") %}
+<span class="badge {{ tone }}">{{ t('status.' ~ status) }}</span>
+{% endmacro %}

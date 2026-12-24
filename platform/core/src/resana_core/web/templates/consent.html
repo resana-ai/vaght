@@ -1,0 +1,21 @@
+{% extends "auth/layout.html" %}
+{% from "_macros.html" import csrf_field, avatar %}
+{% block title %}{{ t('consent.title') }}{% endblock %}
+{% block box %}
+<div class="client-pair"><span class="client-logo">{{ client.name|initial }}</span><span class="bridge"></span>{{ avatar(user.id, user.name, "lg") }}</div>
+<h2 class="center">{{ t('consent.heading', client=client.name) }}</h2>
+<p class="lead center">{{ t('consent.lead', email=user.email) }}</p>
+{% if agent %}<div class="alert info"><span class="dot"></span><span>{{ t('consent.agent_note') }}</span></div>{% endif %}
+<ul class="scopes">
+  {% for scope in scopes %}
+  <li><span>{% if scope in catalog %}{{ catalog[scope]['description_fa'] if lang == 'fa' else catalog[scope]['description_en'] }}{% else %}{{ t('consent.scope.' ~ scope) }}{% endif %}</span></li>
+  {% endfor %}
+</ul>
+<form method="post" action="/oauth/consent" class="row">
+  {{ csrf_field(csrf) }}
+  <input type="hidden" name="query" value="{{ query }}">
+  <button class="btn grow" type="submit" name="decision" value="allow">{{ t('consent.allow') }}</button>
+  <button class="btn secondary grow" type="submit" name="decision" value="deny">{{ t('consent.deny') }}</button>
+</form>
+<p class="switch-line faint">{{ t('consent.revoke_hint') }}</p>
+{% endblock %}

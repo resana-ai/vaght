@@ -1,0 +1,48 @@
+{% from "_macros.html" import avatar, logo, langswitch, csrf_field %}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0B1020">
+<title>{% block title %}{{ brand }}{% endblock %} · {{ brand }}</title>
+<link rel="icon" href="/static/img/resana-favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<div class="flow-bar"></div>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/" aria-label="{{ brand }}">{{ logo(lang) }}</a>
+    <nav class="topnav" aria-label="{{ t('nav.main') }}">
+      <a href="/jobs" class="{{ 'active' if path.startswith('/jobs') }}">{{ t('nav.jobs') }}</a>
+      {% if user %}<a href="/copilot" class="{{ 'active' if path.startswith('/copilot') }}">{{ t('nav.copilot') }}</a>{% endif %}
+      {% if user %}<a href="/account" class="{{ 'active' if path.startswith('/account') }}">{{ t('nav.account') }}</a>{% endif %}
+      {% if user and user.is_staff %}<a href="/admin" class="{{ 'active' if path.startswith('/admin') }}">{{ t('nav.admin') }}</a>{% endif %}
+    </nav>
+    <span class="spacer"></span>
+    {{ langswitch(lang, lang_fa, lang_en) }}
+    {% if user %}
+    <details class="menu">
+      <summary aria-label="{{ t('nav.account_menu') }}">{{ avatar(user.id, user.name) }}</summary>
+      <div class="menu-panel">
+        <div class="menu-head"><strong>{{ user.name }}</strong><span class="faint ltr">{{ user.email }}</span></div>
+        <a href="/account">{{ t('nav.profile') }}</a>
+        <a href="/account/applications">{{ t('nav.my_applications') }}</a>
+        <a href="/account/security">{{ t('nav.security') }}</a>
+        <form method="post" action="/signout">{{ csrf_field(csrf) }}<button type="submit">{{ t('nav.signout') }}</button></form>
+      </div>
+    </details>
+    {% else %}
+    <a class="btn sm secondary" href="/signin?next={{ path|urlencode }}">{{ t('nav.signin') }}</a>
+    {% endif %}
+  </div>
+</header>
+<main class="page fade-in">
+{% block content %}{% endblock %}
+</main>
+<footer class="footer"><div class="footer-inner"><span>{{ t('footer.tagline', brand=brand) }}</span><span><a href="/jobs">{{ t('nav.jobs') }}</a> · <a href="/docs">{{ t('footer.api') }}</a></span></div></footer>
+</body>
+</html>
