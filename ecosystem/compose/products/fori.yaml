@@ -1,0 +1,96 @@
+# Fori (fast hourly hiring) on the shared Resana Core.
+#   manager console  http://fori.localhost:3400   public apply flow  http://fori.localhost:3410
+#   API              http://fori-api.localhost:8400 (Core's gateway calls http://fori-api:8000)
+x-fori-image: &image
+  image: ${FORI_REGISTRY:-ghcr.io/resana-ai/fori}/api:${FORI_TAG:-dev}
+x-fori-env: &env
+  FORI_ENV: dev
+  FORI_PUBLIC_URL: http://fori.localhost:3400
+  FORI_APPLY_URL: http://fori.localhost:3410
+  FORI_DATABASE_URL: postgresql+asyncpg://fori:fori@postgres:5432/fori
+  FORI_REDIS_URL: redis://valkey:6379/40
+  FORI_KAFKA_BOOTSTRAP: redpanda:9092
+  FORI_OIDC_ISSUER: http://core.localhost:8080
+  FORI_MANAGER_URL: http://fori.localhost:3400
+  FORI_OIDC_JWKS_URL: http://core.localhost:8080/.well-known/jwks.json
+  FORI_PLATFORM_MODE: http
+  FORI_PLATFORM_API_URL: http://core.localhost:8080/platform/v1
+  FORI_PLATFORM_TOKEN_URL: http://core.localhost:8080/oauth/token
+  FORI_PLATFORM_CLIENT_ID: fori
+  FORI_PLATFORM_CLIENT_SECRET: fori-dev-secret
+  FORI_CORE_REGISTER: "true"
+  FORI_GATEWAY_BASE_URL: http://fori-api:8000
+  FORI_MCP_ALLOWED_HOSTS: '["fori-api:8000", "fori-api.localhost:8400", "localhost:8400", "localhost:8000"]'
+  FORI_SECRET_KEY: dev-only-secret-key-dev-only-secret-key
+x-fori: &fori
+  restart: unless-stopped
+  environment: *env
+  depends_on:
+    fori-migrate: { condition: service_completed_successfully }
+    core: { condition: service_healthy }
+    redpanda-init: { condition: service_completed_successfully }
+
+services:
+  fori-migrate:
+    <<: *image
+    environment: *env
+    command: ["fori_api.migrate", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  fori-api:
+    <<: [*fori, *image]
+    command: ["fori_api"]
+    ports: ["${FORI_API_PORT:-8400}:8000"]
+    networks:
+      default:
+        aliases: [fori-api.localhost]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      retries: 60
+
+  fori-relay:
+    <<: [*fori, *image]
+    command: ["fori_api.events.relay"]
+
+  fori-consumer:
+    <<: [*fori, *image]
+    command: ["fori_api.events.consumer"]
+
+  fori-scheduler:
+    <<: *fori
+    image: ${FORI_REGISTRY:-ghcr.io/resana-ai/fori}/scheduler:${FORI_TAG:-dev}
+    command: ["fori_scheduler"]
+
+  fori-manager:
+    image: ${FORI_REGISTRY:-ghcr.io/resana-ai/fori}/manager:${FORI_TAG:-dev}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://fori-api:8000
+      APP_URL: http://fori.localhost:3400
+      OIDC_ISSUER: http://core.localhost:8080
+      RESANA_COPILOT_URL: http://core.localhost:8080/copilot
+      OIDC_CLIENT_ID: fori-web
+      OIDC_CLIENT_SECRET: fori-web-dev-secret
+      OIDC_SCOPES: >-
+        openid profile fori.profile:read fori.branches:read fori.branches:write
+        fori.requisitions:read fori.requisitions:write fori.openings:read fori.publications:write
+        fori.slots:read fori.slots:write fori.applications:read fori.applications:write
+        fori.decisions:write fori.offers:write fori.hires:read fori.reports:read fori.exports:read
+        fori.settings:read fori.settings:write
+      SESSION_SECRET: dev-only-session-secret-dev-only-session
+    ports: ["${FORI_WEB_PORT:-3400}:3000"]
+    depends_on:
+      fori-api: { condition: service_healthy }
+
+  fori-apply:
+    image: ${FORI_REGISTRY:-ghcr.io/resana-ai/fori}/apply:${FORI_TAG:-dev}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://fori-api:8000
+      APP_URL: http://fori.localhost:3410
+    ports: ["${FORI_APPLY_PORT:-3410}:3000"]
+    depends_on:
+      fori-api: { condition: service_healthy }
