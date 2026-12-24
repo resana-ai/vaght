@@ -1,0 +1,21 @@
+{% extends "auth/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field %}
+{% block title %}{{ t('org.new_title') }}{% endblock %}
+{% block box %}
+<h2>{{ t('org.new_title') }}</h2>
+<p class="lead">{{ t('org.new_lead') }}</p>
+{{ alerts(error=error) }}
+<form method="post" action="/orgs/new" class="stack">
+  {{ csrf_field(csrf) }}
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="field"><label for="name">{{ t('org.name') }}</label><input class="input" id="name" name="name" required minlength="2" value="{{ form.name or '' }}" autofocus></div>
+  <div class="field"><label for="name_en">{{ t('org.name_en') }}</label><input class="input" id="name_en" name="name_en" dir="ltr" value="{{ form.name_en or '' }}"><span class="hint">{{ t('org.name_en_hint') }}</span></div>
+  <div class="grid-2">
+    <div class="field"><label for="size">{{ t('org.size') }}</label><select class="input" id="size" name="size"><option value="">—</option>{% for s in ['1-10', '11-50', '51-200', '201-1000', '1000+'] %}<option value="{{ s }}">{{ t.num(s) if lang == 'fa' else s }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="city">{{ t('org.city') }}</label><input class="input" id="city" name="city"></div>
+  </div>
+  <div class="field"><label for="website">{{ t('org.website') }}</label><input class="input" id="website" name="website" type="url" dir="ltr" placeholder="https://"></div>
+  <button class="btn block flow" type="submit">{{ t('org.create') }}</button>
+</form>
+<p class="switch-line"><a href="/account">{{ t('common.cancel') }}</a></p>
+{% endblock %}

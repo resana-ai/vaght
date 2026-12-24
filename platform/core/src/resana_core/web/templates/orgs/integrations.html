@@ -1,0 +1,35 @@
+{% extends "orgs/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field, status_badge %}
+{% block title %}{{ t('org.integrations') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('org.integrations') }}</h1><p class="section-sub">{{ t('integrations.lead') }}</p></div>
+{{ alerts(error=error, notice=notice) }}
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('integrations.channels') }}</h2><p>{{ t('integrations.channels_lead') }}</p></div></div>
+  {% if connections %}
+  <div class="table-wrap"><table class="table"><tbody>
+  {% for c in connections %}
+    <tr><td><strong>{{ c.display_name }}</strong><div class="faint ltr">{{ '@' ~ c.config.username if c.config.username else c.config.chat_id }} · {{ t('integrations.via_bot', bot=c.config.bot_username) }}</div></td><td><span class="badge">{{ providers[c.provider]['label_fa'] if lang == 'fa' else providers[c.provider]['label_en'] }}</span></td><td>{{ status_badge(c.status, t) }}{% if c.last_error %}<div class="faint">{{ c.last_error }}</div>{% endif %}</td>
+    <td>{% if manager %}<form method="post" action="/orgs/{{ org.id }}/integrations/{{ c.id }}/remove" data-confirm="{{ t('integrations.remove_confirm') }}">{{ csrf_field(csrf) }}<button class="btn sm ghost" type="submit">{{ t('common.remove') }}</button></form>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted">{{ t('integrations.none') }}</p>{% endif %}
+</div>
+{% if manager %}
+<form class="card" method="post" action="/orgs/{{ org.id }}/integrations">
+  {{ csrf_field(csrf) }}
+  <div class="card-head"><div><h2>{{ t('integrations.connect') }}</h2><p>{{ t('integrations.connect_lead') }}</p></div></div>
+  <ol class="muted"><li>{{ t('integrations.step_1') }}</li><li>{{ t('integrations.step_2') }}</li><li>{{ t('integrations.step_3') }}</li></ol>
+  <div class="grid-2">
+    <div class="field"><label for="provider">{{ t('integrations.provider') }}</label><select class="input" id="provider" name="provider">{% for key, p in providers.items() %}<option value="{{ key }}">{{ p['label_fa'] if lang == 'fa' else p['label_en'] }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="channel">{{ t('integrations.channel') }}</label><input class="input" id="channel" name="channel" dir="ltr" placeholder="@my_jobs_channel" required></div>
+    <div class="field"><label for="bot_token">{{ t('integrations.token') }}</label><input class="input" id="bot_token" name="bot_token" dir="ltr" autocomplete="off" required><span class="hint">{{ t('integrations.token_hint') }}</span></div>
+    <div class="field"><label>&nbsp;</label><button class="btn" type="submit">{{ t('integrations.verify_connect') }}</button></div>
+  </div>
+</form>
+{% endif %}
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('integrations.webhooks') }}</h2><p>{{ t('integrations.webhooks_lead') }}</p></div></div>
+  {% if hooks %}<ul>{% for h in hooks %}<li class="ltr">{{ h.url }} — {{ h.events|join(', ') }} {{ status_badge(h.status, t) }}</li>{% endfor %}</ul>{% else %}<p class="muted">{{ t('integrations.no_webhooks') }}</p>{% endif %}
+</div>
+{% endblock %}

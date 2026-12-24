@@ -1,0 +1,47 @@
+{% extends "orgs/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field %}
+{% block title %}{{ org.name }}{% endblock %}
+{% block panel %}
+<div class="row spread"><div><h1 class="section-title">{{ org.name_en if lang == 'en' and org.name_en else org.name }}</h1><p class="section-sub">{{ t('org.overview_lead') }}</p></div>{% if org.verified_at %}<span class="badge green">{{ t('org.verified') }}</span>{% else %}<a class="badge amber" href="/orgs/{{ org.id }}/verification">{{ t('org.not_verified') }}</a>{% endif %}</div>
+{{ alerts(error=error, notice=notice) }}
+<div class="stat-grid">
+  <div class="stat"><div class="label">{{ t('org.members') }}</div><div class="value">{{ t.num(members_count) }}</div></div>
+  {% for product, plan, sub, usage in subscriptions %}
+  <div class="stat"><div class="label">{{ product.name_fa if lang == 'fa' else product.name_en }}</div><div class="value">{{ plan.name_fa if lang == 'fa' else plan.name_en }}</div><div class="faint">{{ t('billing.until', when=t.date(sub.current_period_end)) if sub.current_period_end else t('billing.no_expiry') }}</div></div>
+  {% endfor %}
+</div>
+{% for product, plan, sub, usage in subscriptions %}
+{% if product.app_url %}
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('org.open_product', product=(product.name_fa if lang == 'fa' else product.name_en)) }}</h2><p>{{ t('org.open_product_lead') }}</p></div><a class="btn flow" href="{{ product.app_url }}">{{ t('common.open') }}</a></div>
+</div>
+{% endif %}
+{% endfor %}
+{% if manager %}
+<form class="card" method="post" action="/orgs/{{ org.id }}" enctype="multipart/form-data">
+  {{ csrf_field(csrf) }}
+  <div class="card-head"><div><h2>{{ t('org.profile') }}</h2><p>{{ t('org.profile_lead') }}</p></div></div>
+  <div class="grid-2">
+    <div class="field"><label for="name">{{ t('org.name') }}</label><input class="input" id="name" name="name" value="{{ org.name }}" required></div>
+    <div class="field"><label for="name_en">{{ t('org.name_en') }}</label><input class="input" id="name_en" name="name_en" value="{{ org.name_en or '' }}" dir="ltr"></div>
+    <div class="field"><label for="website">{{ t('org.website') }}</label><input class="input" id="website" name="website" value="{{ org.website or '' }}" dir="ltr"></div>
+    <div class="field"><label for="industry">{{ t('org.industry') }}</label><input class="input" id="industry" name="industry" value="{{ org.industry or '' }}"></div>
+    <div class="field"><label for="size">{{ t('org.size') }}</label><input class="input" id="size" name="size" value="{{ org.size or '' }}" dir="ltr"></div>
+    <div class="field"><label for="city">{{ t('org.city') }}</label><input class="input" id="city" name="city" value="{{ org.city or '' }}"></div>
+    <div class="field"><label for="brand_color">{{ t('org.brand_color') }}</label><input class="input" id="brand_color" name="brand_color" value="{{ org.brand_color or '' }}" dir="ltr" placeholder="#8B5CF6"></div>
+    <div class="field"><label for="logo">{{ t('org.logo') }}</label><input class="input" id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp"></div>
+  </div>
+  <div class="field"><label for="about_fa">{{ t('org.about_fa') }}</label><textarea class="input" id="about_fa" name="about_fa" dir="rtl">{{ org.about_fa or '' }}</textarea></div>
+  <div class="field"><label for="about_en">{{ t('org.about_en') }}</label><textarea class="input" id="about_en" name="about_en" dir="ltr">{{ org.about_en or '' }}</textarea></div>
+  <button class="btn" type="submit">{{ t('common.save') }}</button>
+</form>
+{% endif %}
+{% if role == 'owner' %}
+<form class="card" method="post" action="/orgs/{{ org.id }}/close" data-confirm="{{ t('org.close_confirm') }}">
+  {{ csrf_field(csrf) }}
+  <h2>{{ t('org.close_title') }}</h2><p class="muted">{{ t('org.close_body') }}</p>
+  <div class="field"><label for="confirm_name">{{ t('org.close_type_name') }}</label><input class="input" id="confirm_name" name="confirm" placeholder="{{ org.name }}" autocomplete="off"></div>
+  <button class="btn danger" type="submit">{{ t('org.close_button') }}</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "orgs/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field, avatar, status_badge %}
+{% block title %}{{ t('org.members') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('org.members') }}</h1><p class="section-sub">{{ t('org.members_lead') }}</p></div>
+{{ alerts(error=error, notice=notice) }}
+{% if manager %}
+<form class="card" method="post" action="/orgs/{{ org.id }}/members/invite">
+  {{ csrf_field(csrf) }}
+  <div class="card-head"><div><h2>{{ t('org.invite_title') }}</h2><p>{% if seats is not none %}{{ t('org.seats', count=seats) }}{% else %}{{ t('org.seats_unlimited') }}{% endif %}</p></div></div>
+  <div class="grid-2">
+    <div class="field"><label for="email">{{ t('auth.email') }}</label><input class="input" id="email" name="email" type="email" dir="ltr" required></div>
+    <div class="field"><label for="iname">{{ t('auth.full_name') }}</label><input class="input" id="iname" name="name"></div>
+    <div class="field"><label for="role">{{ t('org.role') }}</label><select class="input" id="role" name="role">{% for r in roles %}{% if r != 'owner' or role == 'owner' %}<option value="{{ r }}" {{ 'selected' if r == 'recruiter' }}>{{ t('roles.' ~ r) }}</option>{% endif %}{% endfor %}</select><span class="hint">{{ t('org.roles_hint') }}</span></div>
+    <div class="field"><label>&nbsp;</label><button class="btn" type="submit">{{ t('org.send_invite') }}</button></div>
+  </div>
+</form>
+{% endif %}
+<div class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>{{ t('org.person') }}</th><th>{{ t('org.role') }}</th><th>{{ t('org.status') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for p in people %}
+      <tr>
+        <td><div class="person">{{ avatar(p.user_id or p.email, p.name) }}<div><strong>{{ p.name }}</strong><small class="ltr">{{ p.email }}</small></div></div></td>
+        <td>
+          {% if manager and p.user_id and p.user_id != user.id %}
+          <form method="post" action="/orgs/{{ org.id }}/members/{{ p.user_id }}/role" class="inline-form">{{ csrf_field(csrf) }}<select class="input" name="role" data-autosubmit aria-label="{{ t('org.role') }}">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == p.role }}>{{ t('roles.' ~ r) }}</option>{% endfor %}</select></form>
+          {% else %}<span class="badge violet">{{ t('roles.' ~ p.role) }}</span>{% endif %}
+        </td>
+        <td>{{ status_badge(p.status, t) }}</td>
+        <td>
+          {% if p.status == 'invited' and manager %}
+          <form method="post" action="/orgs/{{ org.id }}/invitations/{{ p.invitation_id }}/revoke">{{ csrf_field(csrf) }}<button class="btn sm ghost" type="submit">{{ t('org.revoke_invite') }}</button></form>
+          {% elif p.user_id and (manager or p.user_id == user.id) %}
+          <form method="post" action="/orgs/{{ org.id }}/members/{{ p.user_id }}/remove" data-confirm="{{ t('org.remove_confirm', name=p.name) if p.user_id != user.id else t('org.leave_confirm') }}">{{ csrf_field(csrf) }}<button class="btn sm ghost" type="submit">{{ t('org.leave') if p.user_id == user.id else t('common.remove') }}</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="shell">
+  <aside class="side" aria-label="{{ t('org.nav') }}">
+    <div class="org-card"><span class="org-mark">{% if org.logo_file_id %}<img src="/files/{{ org.logo_file_id }}/logo" alt="">{% else %}{{ org.name|initial }}{% endif %}</span><div><strong>{{ org.name_en if lang == 'en' and org.name_en else org.name }}</strong><div class="faint">{{ t('roles.' ~ role) }}</div></div></div>
+    <a href="/orgs/{{ org.id }}" class="{{ 'active' if section == 'overview' }}">{{ t('org.overview') }}</a>
+    <a href="/orgs/{{ org.id }}/members" class="{{ 'active' if section == 'members' }}">{{ t('org.members') }}</a>
+    <a href="/orgs/{{ org.id }}/billing" class="{{ 'active' if section == 'billing' }}">{{ t('org.billing') }}</a>
+    <a href="/orgs/{{ org.id }}/integrations" class="{{ 'active' if section == 'integrations' }}">{{ t('org.integrations') }}</a>
+    <a href="/orgs/{{ org.id }}/verification" class="{{ 'active' if section == 'verification' }}">{{ t('org.verification') }}</a>
+    {% if manager %}<a href="/orgs/{{ org.id }}/audit" class="{{ 'active' if section == 'audit' }}">{{ t('org.audit') }}</a>{% endif %}
+    <span class="side-title">{{ t('org.products') }}</span>
+    {% for product in products %}{% if product.app_url %}<a href="{{ product.app_url }}">{{ product.name_fa if lang == 'fa' else product.name_en }} ↗</a>{% endif %}{% endfor %}
+  </aside>
+  <section class="stack">{% block panel %}{% endblock %}</section>
+</div>
+{% endblock %}

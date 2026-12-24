@@ -1,0 +1,57 @@
+{% extends "orgs/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field, status_badge %}
+{% block title %}{{ t('org.billing') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('org.billing') }}</h1><p class="section-sub">{{ t('billing.lead') }}</p></div>
+{{ alerts(error=error, notice=notice) }}
+{% if products|length > 1 %}
+<nav class="tabs" aria-label="{{ t('billing.products') }}">{% for p in products %}<a class="tab {{ 'active' if p.id == product }}" href="/orgs/{{ org.id }}/billing?product={{ p.id }}">{{ p.name_fa if lang == 'fa' else p.name_en }}</a>{% endfor %}</nav>
+{% endif %}
+{% if current_plan %}
+<div class="card">
+  <div class="card-head"><div><h2>{{ t('billing.current', plan=(current_plan.name_fa if lang == 'fa' else current_plan.name_en)) }}</h2><p>{{ t('billing.until', when=t.date(subscription.current_period_end)) if subscription.current_period_end else t('billing.no_expiry') }}</p></div></div>
+  <div class="stack">
+  {% for key, cap in current_plan.limits.items() %}
+    {% set info = limit_info.get(key, {}) %}
+    {% set label = info.get(lang) or key %}
+    {% if info.get('kind') == 'flag' %}
+    <div class="row spread"><span>{{ label }}</span><span class="badge {{ 'green' if cap else '' }}">{{ t('billing.included') if cap else t('billing.not_included') }}</span></div>
+    {% elif info.get('unit') %}
+    {% set used = usage.get(info.unit, 0) %}
+    <div><div class="row spread"><span>{{ label }}</span><span class="num">{{ t.num(used) }} / {{ t.num(cap) if cap is not none else '∞' }}</span></div>
+    {% if cap %}{% set pct = ((used / cap * 10)|round(0, 'ceil')|int * 10) %}<div class="meter"><span class="w-{{ [pct, 100]|min }}"></span></div>{% endif %}</div>
+    {% else %}
+    <div class="row spread"><span>{{ label }}</span><span class="num">{{ t.num(cap) if cap is not none else t('billing.unlimited') }}</span></div>
+    {% endif %}
+  {% endfor %}
+  </div>
+</div>
+{% endif %}
+<div class="plans">
+{% for plan in plans %}
+  <div class="plan {{ 'current' if current_plan and plan.id == current_plan.id }}">
+    <div class="row spread"><h3>{{ plan.name_fa if lang == 'fa' else plan.name_en }}</h3>{% if current_plan and plan.id == current_plan.id %}<span class="badge violet">{{ t('billing.your_plan') }}</span>{% endif %}</div>
+    <div class="price">{{ t.money(plan.price_month_irr) if plan.price_month_irr else t('billing.free') }}{% if plan.price_month_irr %}<span class="faint"> / {{ t('billing.month') }}</span>{% endif %}</div>
+    <p class="muted">{{ (plan.description_fa if lang == 'fa' else plan.description_en) or '' }}</p>
+    <ul>{% for key, cap in plan.limits.items() %}{% set info = limit_info.get(key, {}) %}{% if info.get('kind') == 'flag' %}{% if cap %}<li>{{ info.get(lang) or key }}</li>{% endif %}{% else %}<li>{{ info.get(lang) or key }}: {{ t.num(cap) if cap is not none else t('billing.unlimited') }}</li>{% endif %}{% endfor %}</ul>
+    {% if manager and plan.price_month_irr and (not current_plan or plan.id != current_plan.id or subscription.current_period_end) %}
+      {% if payments_enabled %}
+      <form method="post" action="/orgs/{{ org.id }}/billing/checkout" class="stack">
+        {{ csrf_field(csrf) }}<input type="hidden" name="plan_id" value="{{ plan.id }}"><input type="hidden" name="product" value="{{ product }}">
+        <select class="input" name="period"><option value="month">{{ t('billing.monthly', price=t.money(plan.price_month_irr)) }}</option>{% if plan.price_year_irr %}<option value="year">{{ t('billing.yearly', price=t.money(plan.price_year_irr)) }}</option>{% endif %}</select>
+        <button class="btn block" type="submit">{{ t('billing.pay') }}</button>
+      </form>
+      {% else %}<p class="faint">{{ t('billing.payments_off', email=brand) }}</p>{% endif %}
+    {% endif %}
+  </div>
+{% endfor %}
+</div>
+<div class="card">
+  <h2>{{ t('billing.history') }}</h2>
+  {% if payments %}
+  <div class="table-wrap"><table class="table"><thead><tr><th>{{ t('billing.date') }}</th><th>{{ t('billing.plan') }}</th><th>{{ t('billing.amount') }}</th><th>{{ t('billing.reference') }}</th><th></th></tr></thead><tbody>
+  {% for p in payments %}<tr><td>{{ t.datetime(p.created_at) }}</td><td>{{ p.plan_id }}</td><td>{{ t.money(p.amount_irr) }}</td><td class="ltr">{{ p.reference_id or '—' }}</td><td>{{ status_badge(p.status, t) }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted">{{ t('billing.no_payments') }}</p>{% endif %}
+</div>
+{% endblock %}

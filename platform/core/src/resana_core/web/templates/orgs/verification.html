@@ -1,0 +1,28 @@
+{% extends "orgs/layout.html" %}
+{% from "_macros.html" import alerts, csrf_field, status_badge %}
+{% block title %}{{ t('org.verification') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('org.verification') }}</h1><p class="section-sub">{{ t('verification.lead', brand=brand) }}</p></div>
+{{ alerts(error=error, notice=notice) }}
+{% if org.verified_at %}
+<div class="alert notice"><span class="dot"></span><span>{{ t('verification.done', when=t.date(org.verified_at)) }}</span></div>
+{% elif manager %}
+<form class="card" method="post" action="/orgs/{{ org.id }}/verification" enctype="multipart/form-data">
+  {{ csrf_field(csrf) }}
+  <div class="grid-2">
+    <div class="field"><label for="legal_name">{{ t('verification.legal_name') }}</label><input class="input" id="legal_name" name="legal_name" required value="{{ form.legal_name or '' }}"></div>
+    <div class="field"><label for="national_id">{{ t('verification.national_id') }}</label><input class="input" id="national_id" name="national_id" inputmode="numeric" maxlength="11" dir="ltr" required value="{{ form.national_id or '' }}"><span class="hint">{{ t('verification.national_id_hint') }}</span></div>
+    <div class="field"><label for="registration_number">{{ t('verification.registration_number') }}</label><input class="input" id="registration_number" name="registration_number" dir="ltr" value="{{ form.registration_number or '' }}"></div>
+    <div class="field"><label for="website">{{ t('org.website') }}</label><input class="input" id="website" name="website" dir="ltr" value="{{ form.website or org.website or '' }}"></div>
+    <div class="field"><label for="domain_email">{{ t('verification.domain_email') }}</label><input class="input" id="domain_email" name="domain_email" type="email" dir="ltr" value="{{ form.domain_email or '' }}"></div>
+    <div class="field"><label for="document">{{ t('verification.document') }}</label><input class="input" id="document" name="document" type="file" accept=".pdf,.png,.jpg,.jpeg"><span class="hint">{{ t('verification.document_hint') }}</span></div>
+  </div>
+  <button class="btn" type="submit">{{ t('verification.submit') }}</button>
+</form>
+{% endif %}
+{% if requests %}
+<div class="card"><h2>{{ t('verification.history') }}</h2>
+  <div class="table-wrap"><table class="table"><tbody>{% for r in requests %}<tr><td>{{ r.legal_name }}</td><td class="ltr">{{ r.national_id }}</td><td>{{ t.date(r.submitted_at) }}</td><td>{{ status_badge(r.status, t) }}{% if r.decision_note %}<div class="faint">{{ r.decision_note }}</div>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endif %}
+{% endblock %}
