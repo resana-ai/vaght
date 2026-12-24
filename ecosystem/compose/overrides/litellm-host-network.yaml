@@ -1,0 +1,26 @@
+# For hosts whose containers cannot reach the internet directly but the host can (an outbound
+# proxy, a VPN): LiteLLM runs on the host network and uses the host's proxy and CA bundle.
+#   docker compose ... -f compose/overrides/litellm-host-network.yaml up -d litellm
+# Containers then reach it through host-gateway (http://ai.localhost:4000 from the host itself).
+services:
+  litellm:
+    network_mode: host
+    networks: !reset null
+    ports: !reset []
+    environment:
+      DATABASE_URL: postgresql://litellm:litellm@127.0.0.1:${PG_PORT:-55432}/litellm
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: ${VALKEY_PORT:-6380}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      NO_PROXY: localhost,127.0.0.1,.localhost
+      SSL_CERT_FILE: /etc/ssl/certs/host-ca.pem
+      REQUESTS_CA_BUNDLE: /etc/ssl/certs/host-ca.pem
+    volumes:
+      - ${HOST_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}:/etc/ssl/certs/host-ca.pem:ro
+
+  # Core reaches the host-network LiteLLM (and apps run on the host, during development) through
+  # the host.
+  core-migrate: { extra_hosts: ["ai.localhost:host-gateway"] }
+  core: { extra_hosts: ["ai.localhost:host-gateway", "host.docker.internal:host-gateway"] }
+  core-worker: { extra_hosts: ["ai.localhost:host-gateway", "host.docker.internal:host-gateway"] }
