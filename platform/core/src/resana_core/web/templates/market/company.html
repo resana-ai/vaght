@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ org.name_en if lang == 'en' and org.name_en else org.name }}{% endblock %}
+{% block content %}
+<section class="board-hero">
+  <h1>{{ org.name_en if lang == 'en' and org.name_en else org.name }}</h1>
+  <p>{{ (org.about_en if lang == 'en' and org.about_en else org.about_fa) or t('market.company_default', count=jobs|length) }}</p>
+  <div class="row">{% if org.verified_at %}<span class="badge green">{{ t('org.verified') }}</span>{% endif %}{% if org.city %}<span class="badge">{{ org.city }}</span>{% endif %}{% if org.website %}<a class="badge sky ltr" href="{{ org.website }}" rel="noopener noreferrer" target="_blank">{{ org.website }}</a>{% endif %}</div>
+</section>
+<h2>{{ t('market.open_roles', count=jobs|length) }}</h2>
+<div class="jobs">
+{% for job in jobs %}<a class="job-card" href="/jobs/{{ job.id }}"><span class="org-mark">{{ org.name|initial }}</span><div><h3>{{ job.title_en if lang == 'en' and job.title_en else job.title }}</h3><div class="meta">{% if job.city %}<span class="badge">{{ job.city }}</span>{% endif %}{% if job.remote_type %}<span class="badge sky">{{ t('market.mode.' ~ job.remote_type) }}</span>{% endif %}</div></div><span class="go faint">{{ t.date(job.published_at) }}</span></a>
+{% else %}<div class="card empty"><p>{{ t('market.no_roles') }}</p></div>{% endfor %}
+</div>
+{% endblock %}

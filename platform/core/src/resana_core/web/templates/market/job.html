@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import alerts, csrf_field, status_badge %}
+{% block title %}{{ job.title_en if lang == 'en' and job.title_en else job.title }}{% endblock %}
+{% block content %}
+<div class="job-layout">
+  <article class="card">
+    <div class="person"><span class="org-mark">{% if org.logo_file_id %}<img src="/files/{{ org.logo_file_id }}/logo" alt="">{% else %}{{ org.name|initial }}{% endif %}</span><div><a href="/companies/{{ org.slug }}"><strong>{{ org.name_en if lang == 'en' and org.name_en else org.name }}</strong></a>{% if org.verified_at %} <span class="badge green">{{ t('org.verified') }}</span>{% endif %}</div></div>
+    <h1 class="section-title mt">{{ job.title_en if lang == 'en' and job.title_en else job.title }}</h1>
+    <div class="row">
+      {% if job.city %}<span class="badge">{{ job.city }}</span>{% endif %}
+      {% if job.remote_type %}<span class="badge sky">{{ t('market.mode.' ~ job.remote_type) }}</span>{% endif %}
+      {% if job.employment_type %}<span class="badge">{{ t('market.type.' ~ job.employment_type) }}</span>{% endif %}
+      {% if job.salary_visible and job.salary_min %}<span class="badge amber">{{ t.money(job.salary_min) }}{% if job.salary_max %} – {{ t.money(job.salary_max) }}{% endif %}</span>{% endif %}
+      {% if job.status != 'published' %}{{ status_badge(job.status, t) }}{% endif %}
+    </div>
+    {% set english = job.description_en and (lang == 'en' or not job.description_fa) %}
+    <div class="prose mt" dir="{{ 'ltr' if english else 'rtl' }}">{{ job.description_en if english else job.description_fa }}</div>
+    {% if job.skills %}<div class="row mt">{% for s in job.skills %}<span class="badge violet">{{ s }}</span>{% endfor %}</div>{% endif %}
+  </article>
+  <aside class="card sticky">
+    {{ alerts(error=error, notice=notice) }}
+    {% if job.status != 'published' %}
+      <p class="muted">{{ t('market.closed') }}</p>
+    {% elif existing and existing.status != 'withdrawn' %}
+      <h2>{{ t('market.already_applied') }}</h2><p class="muted">{{ t('market.track_lead') }}</p>{{ status_badge(existing.status, t) }}
+      <a class="btn block mt" href="/account/applications">{{ t('market.track') }}</a>
+    {% elif not user %}
+      <h2>{{ t('market.apply_title') }}</h2><p class="muted">{{ t('market.signin_to_apply', brand=brand) }}</p>
+      <a class="btn block flow" href="/signin?next=/jobs/{{ job.id }}">{{ t('market.signin_apply') }}</a>
+      <a class="btn block secondary mt" href="/signup?next=/jobs/{{ job.id }}">{{ t('auth.create_account') }}</a>
+    {% else %}
+      <h2>{{ t('market.apply_title') }}</h2>
+      <p class="muted">{{ t('market.apply_lead', org=(org.name_en if lang == 'en' and org.name_en else org.name)) }}</p>
+      <form method="post" action="/jobs/{{ job.id }}/apply" enctype="multipart/form-data" class="stack">
+        {{ csrf_field(csrf) }}
+        {% if resume %}<label class="check"><input type="checkbox" name="use_saved" value="yes" checked><span>{{ t('market.use_saved', name=resume.name) }}</span></label>{% endif %}
+        <div class="field"><label for="resume">{{ t('market.resume') }}</label><input class="input" id="resume" name="resume" type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" {{ '' if resume else 'required' }}><span class="hint">{{ t('resume.types') }}</span></div>
+        <div class="field"><label for="phone">{{ t('account.phone') }}</label><input class="input" id="phone" name="phone" dir="ltr" inputmode="tel" value="{{ user.phone or '' }}"></div>
+        {% for q in job.questions %}<div class="field"><label for="q_{{ loop.index0 }}">{{ q.text or q.question }}</label><input class="input" id="q_{{ loop.index0 }}" name="q_{{ loop.index0 }}" {{ 'required' if q.required }}></div>{% endfor %}
+        <div class="field"><label for="cover_letter">{{ t('market.cover_letter') }}</label><textarea class="input" id="cover_letter" name="cover_letter" maxlength="5000"></textarea></div>
+        <label class="check"><input type="checkbox" name="consent" value="yes" required><span>{{ t('market.consent', org=(org.name_en if lang == 'en' and org.name_en else org.name)) }}</span></label>
+        <button class="btn block flow" type="submit">{{ t('market.submit') }}</button>
+      </form>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
