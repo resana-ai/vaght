@@ -1,0 +1,33 @@
+# Traces from Resana Core and every Tier A service to the bundled LGTM stack (Grafana, Tempo,
+# Loki, Mimir behind one OpenTelemetry collector): bin/resana-hire up --observability
+# Grafana: http://localhost:3001 (Explore → Tempo; service.namespace = resana). Core propagates
+# W3C trace context to the products it calls, so a copilot run is one trace across products.
+x-otel: &otel http://otel:4318
+
+services:
+  otel:
+    profiles: !reset []
+  core:
+    environment: { PLATFORM_OTEL_ENDPOINT: *otel }
+  core-worker:
+    environment: { PLATFORM_OTEL_ENDPOINT: *otel }
+  kadr-api:
+    environment: { KADR_OTEL_ENDPOINT: *otel }
+  kadr-intake:
+    environment: { KADR_INTAKE_OTEL_ENDPOINT: *otel }
+  kadr-screening:
+    environment: { KADR_SCREENING_OTEL_ENDPOINT: *otel }
+  kadr-publisher:
+    environment: { KADR_PUBLISHER_OTEL_ENDPOINT: *otel }
+  pazira-api:
+    environment: { PAZIRA_OTEL_ENDPOINT: *otel }
+  moaref-api:
+    environment: { MOAREF_OTEL_ENDPOINT: *otel }
+  fori-api:
+    environment: { FORI_OTEL_ENDPOINT: *otel }
+  fori-relay:
+    environment: { FORI_OTEL_ENDPOINT: *otel }
+  fori-consumer:
+    environment: { FORI_OTEL_ENDPOINT: *otel }
+  fori-scheduler:
+    environment: { FORI_OTEL_ENDPOINT: *otel }
