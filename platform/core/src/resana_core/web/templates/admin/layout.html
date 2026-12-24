@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="shell">
+  <aside class="side" aria-label="{{ t('admin.nav') }}">
+    <span class="side-title">{{ t('admin.title') }}</span>
+    <a href="/admin" class="{{ 'active' if section == 'dashboard' }}">{{ t('admin.dashboard') }}</a>
+    <a href="/admin/orgs" class="{{ 'active' if section == 'orgs' }}">{{ t('admin.orgs') }}</a>
+    <a href="/admin/users" class="{{ 'active' if section == 'users' }}">{{ t('admin.users') }}</a>
+    <a href="/admin/plans" class="{{ 'active' if section == 'plans' }}">{{ t('admin.plans') }}</a>
+    <a href="/admin/holidays" class="{{ 'active' if section == 'holidays' }}">{{ t('admin.holidays') }}</a>
+    <a href="/admin/ai" class="{{ 'active' if section == 'ai' }}">{{ t('admin.ai') }}</a>
+  </aside>
+  <section class="stack">{% block panel %}{% endblock %}</section>
+</div>
+{% endblock %}

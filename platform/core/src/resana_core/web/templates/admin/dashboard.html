@@ -1,0 +1,20 @@
+{% extends "admin/layout.html" %}
+{% block title %}{{ t('admin.dashboard') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('admin.dashboard') }}</h1><p class="section-sub">{{ t('admin.dashboard_lead') }}</p></div>
+<div class="stat-grid">
+  {% for key, value in stats.items() %}<div class="stat"><div class="label">{{ t('admin.stat.' ~ key) }}</div><div class="value">{{ t.num(value) }}</div></div>{% endfor %}
+</div>
+<div class="card">
+  <h2>{{ t('admin.providers') }}</h2>
+  <div class="table-wrap"><table class="table"><tbody>
+    <tr><td>{{ t('admin.p.storage') }}</td><td><span class="badge green">{{ storage }}</span></td></tr>
+    <tr><td>{{ t('admin.p.scanner') }}</td><td><span class="badge {{ 'green' if scanner else 'amber' }}">{{ 'ClamAV' if scanner else t('admin.off') }}</span></td></tr>
+    <tr><td>{{ t('admin.p.smtp') }}</td><td><span class="badge {{ 'green' if smtp else 'red' }}">{{ t('admin.on') if smtp else t('admin.off') }}</span></td></tr>
+    <tr><td>{{ t('admin.p.sms') }}</td><td><span class="badge {{ 'green' if sms else 'amber' }}">{{ sms or t('admin.off') }}</span></td></tr>
+    <tr><td>{{ t('admin.p.payments') }}</td><td><span class="badge {{ 'green' if payments else 'amber' }}">{{ 'Zarinpal' if payments else t('admin.off') }}</span></td></tr>
+    <tr><td>{{ t('admin.p.embeddings') }}</td><td>{% if embedder %}{% for m in embedder %}<span class="badge sky ltr">{{ m }}</span> {% endfor %}{% else %}<span class="badge amber">{{ t('admin.off') }}</span>{% endif %}</td></tr>
+    <tr><td>{{ t('admin.p.llm') }}</td><td>{% for name, model, external in routes %}<span class="badge violet ltr">{{ name }}/{{ model }}</span> {% else %}<span class="badge red">{{ t('admin.off') }}</span>{% endfor %}</td></tr>
+  </tbody></table></div>
+</div>
+{% endblock %}

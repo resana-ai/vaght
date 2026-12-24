@@ -1,0 +1,18 @@
+{% extends "admin/layout.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}{{ t('admin.plans') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('admin.plans') }}</h1><p class="section-sub">{{ t('admin.plans_lead') }}</p></div>
+{% for p in plans %}
+<form class="card" method="post" action="/admin/plans/{{ p.id }}">
+  {{ csrf_field(csrf) }}
+  <div class="card-head"><div><h2>{{ p.name_fa if lang == 'fa' else p.name_en }} <span class="badge ltr">{{ p.id }}</span></h2></div><label class="check"><input type="checkbox" name="public" {{ 'checked' if p.public }}><span>{{ t('admin.public') }}</span></label></div>
+  <div class="grid-2">
+    <div class="field"><label>{{ t('admin.price_month') }}</label><input class="input ltr" name="price_month_irr" value="{{ p.price_month_irr }}" inputmode="numeric"></div>
+    <div class="field"><label>{{ t('admin.price_year') }}</label><input class="input ltr" name="price_year_irr" value="{{ p.price_year_irr }}" inputmode="numeric"></div>
+    {% for key, cap in p.limits.items() %}<div class="field"><label>{{ t('limits.' ~ key) }}</label><input class="input ltr" name="limit_{{ key }}" value="{{ cap if cap is not none else '' }}" placeholder="∞"></div>{% endfor %}
+  </div>
+  <button class="btn" type="submit">{{ t('common.save') }}</button>
+</form>
+{% endfor %}
+{% endblock %}

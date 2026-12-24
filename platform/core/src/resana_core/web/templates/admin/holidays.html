@@ -1,0 +1,24 @@
+{% extends "admin/layout.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}{{ t('admin.holidays') }}{% endblock %}
+{% block panel %}
+<div class="row spread"><div><h1 class="section-title">{{ t('admin.holidays') }}</h1><p class="section-sub">{{ t('admin.holidays_lead') }}</p></div>
+<form method="get" class="row"><input class="input ltr" name="year" value="{{ year }}" inputmode="numeric" aria-label="{{ t('admin.year') }}"><button class="btn secondary" type="submit">{{ t('admin.show') }}</button></form></div>
+<div class="card"><h2>{{ t('admin.computed', year=t.num(year)) }}</h2>
+  <div class="table-wrap"><table class="table"><tbody>{% for h in computed %}<tr><td class="ltr">{{ h.date }}</td><td class="ltr">{{ h.jalali }}</td><td>{{ h.title_fa if lang == 'fa' else h.title_en }}</td><td><span class="badge">{{ t('admin.source.' ~ h.source) }}</span></td></tr>{% endfor %}</tbody></table></div>
+</div>
+<form class="card" method="post" action="/admin/holidays/overrides">
+  {{ csrf_field(csrf) }}
+  <h2>{{ t('admin.override') }}</h2><p class="muted">{{ t('admin.override_lead') }}</p>
+  <div class="grid-2">
+    <div class="field"><label for="day">{{ t('admin.date') }}</label><input class="input ltr" id="day" name="day" type="date" required></div>
+    <div class="field"><label for="action">{{ t('admin.action') }}</label><select class="input" id="action" name="action"><option value="add">{{ t('admin.add_holiday') }}</option><option value="remove">{{ t('admin.remove_holiday') }}</option></select></div>
+    <div class="field"><label for="title_fa">{{ t('admin.title_fa') }}</label><input class="input" id="title_fa" name="title_fa" required></div>
+    <div class="field"><label for="title_en">{{ t('admin.title_en') }}</label><input class="input ltr" id="title_en" name="title_en"></div>
+  </div>
+  <button class="btn" type="submit">{{ t('common.save') }}</button>
+</form>
+<div class="card"><h2>{{ t('admin.rules') }}</h2>
+  <div class="table-wrap"><table class="table"><tbody>{% for r in rules %}<tr><td><span class="badge">{{ t('admin.cal.' ~ r.calendar) }}</span></td><td class="ltr">{{ r.month }}/{{ r.day }}</td><td>{{ r.title_fa if lang == 'fa' else r.title_en }}</td><td><form method="post" action="/admin/holidays/rules/{{ r.id }}/toggle">{{ csrf_field(csrf) }}<button class="btn sm ghost" type="submit">{{ t('admin.disable') if r.active else t('admin.enable') }}</button></form></td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

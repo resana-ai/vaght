@@ -1,0 +1,26 @@
+{% extends "admin/layout.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}{{ t('admin.orgs') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('admin.orgs') }}</h1></div>
+{% if pending %}
+<div class="card"><h2>{{ t('admin.pending_verifications') }}</h2>
+{% for req, org in pending %}
+  <form class="row spread mt" method="post" action="/admin/verifications/{{ req.id }}">
+    {{ csrf_field(csrf) }}
+    <div><strong>{{ org.name }}</strong> — {{ req.legal_name }} · <span class="ltr">{{ req.national_id }}</span>{% if req.website %} · <a class="ltr" href="{{ req.website }}" rel="noopener noreferrer" target="_blank">{{ req.website }}</a>{% endif %}{% if req.domain_email %} · <span class="ltr">{{ req.domain_email }}</span>{% endif %}<div class="faint">{{ t.datetime(req.submitted_at) }} · {{ t('admin.documents', count=req.document_file_ids|length) }}</div></div>
+    <div class="row"><input class="input" name="note" placeholder="{{ t('admin.note') }}"><button class="btn sm" name="decision" value="approve" type="submit">{{ t('admin.approve') }}</button><button class="btn sm danger" name="decision" value="reject" type="submit">{{ t('admin.reject') }}</button></div>
+  </form>
+{% endfor %}
+</div>
+{% endif %}
+<div class="card">
+  <form class="row" method="get"><input class="input grow" name="q" value="{{ q }}" placeholder="{{ t('admin.search') }}"><button class="btn secondary" type="submit">{{ t('admin.search_button') }}</button></form>
+  <div class="table-wrap mt"><table class="table"><thead><tr><th>{{ t('org.name') }}</th><th>{{ t('org.status') }}</th><th>{{ t('billing.plan') }}</th></tr></thead><tbody>
+  {% for o in orgs %}
+    <tr><td><strong>{{ o.name }}</strong><div class="faint ltr">{{ o.slug }} · {{ o.id }}</div></td><td>{% if o.verified_at %}<span class="badge green">{{ t('org.verified') }}</span>{% else %}<span class="badge">{{ t('org.not_verified') }}</span>{% endif %}</td>
+    <td><form class="inline-form" method="post" action="/admin/orgs/{{ o.id }}/plan">{{ csrf_field(csrf) }}<select class="input" name="plan_id" data-autosubmit aria-label="{{ t('billing.plan') }}">{% for p in plans %}<option value="{{ p.id }}" {{ 'selected' if subs.get((o.id, p.product)) == p.id }}>{{ p.product }} · {{ p.name_fa if lang == 'fa' else p.name_en }}</option>{% endfor %}</select></form></td></tr>
+  {% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

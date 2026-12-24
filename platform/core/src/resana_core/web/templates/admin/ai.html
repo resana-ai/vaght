@@ -1,0 +1,16 @@
+{% extends "admin/layout.html" %}
+{% block title %}{{ t('admin.ai') }}{% endblock %}
+{% block panel %}
+<div><h1 class="section-title">{{ t('admin.ai') }}</h1><p class="section-sub">{{ t('admin.ai_lead') }}</p></div>
+<div class="card"><h2>{{ t('admin.routes') }}</h2>
+  <div class="table-wrap"><table class="table"><tbody>{% for name, model, external, structured in routes %}<tr><td class="ltr">{{ loop.index }}. {{ name }}</td><td class="ltr">{{ model }}</td><td><span class="badge {{ 'amber' if external else 'green' }}">{{ t('admin.external') if external else t('admin.internal') }}</span></td><td class="ltr"><span class="badge">{{ structured }}</span></td></tr>{% endfor %}</tbody></table></div>
+</div>
+<div class="card"><h2>{{ t('admin.prompts') }}</h2>
+  <div class="table-wrap"><table class="table"><tbody>{% for p in prompts %}<tr><td class="ltr">{{ p.prompt_id }}@{{ p.version }}</td><td>{{ p.title }}</td><td class="hash">{{ p.digest[:12] }}</td><td>{{ t.date(p.created_at) }}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+<div class="card"><h2>{{ t('admin.calls') }}</h2>
+  <div class="table-wrap"><table class="table"><thead><tr><th>{{ t('audit.when') }}</th><th>{{ t('admin.prompt') }}</th><th>{{ t('admin.model') }}</th><th>{{ t('admin.tokens') }}</th><th>{{ t('admin.latency') }}</th><th></th></tr></thead><tbody>
+  {% for c in calls %}<tr><td>{{ t.datetime(c.created_at) }}</td><td class="ltr">{{ c.prompt_id }}@{{ c.prompt_version }}</td><td class="ltr">{{ c.provider }}/{{ c.model }}</td><td class="num">{{ t.num(c.input_tokens) }} + {{ t.num(c.output_tokens) }}</td><td class="num">{{ t.num(c.latency_ms) }}ms</td><td><span class="badge {{ 'green' if c.status == 'ok' else 'red' }}">{{ c.status }}</span>{% if c.masked_entities %} <span class="badge sky">{{ t('admin.masked', count=c.masked_entities) }}</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}
