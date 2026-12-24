@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{ c.subject }}</title>
+</head>
+<body style="margin:0;padding:0;background:#F6F4EF;font-family:Vazirmatn,Tahoma,'Segoe UI',Arial,sans-serif;color:#0B1020;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F6F4EF;padding:32px 12px;">
+<tr><td align="center">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#FFFFFF;border:1px solid #ECE7DC;border-radius:20px;overflow:hidden;">
+<tr><td style="height:6px;background:#FF9A4D;background-image:linear-gradient({{ '270deg' if dir == 'rtl' else '90deg' }},#FF9A4D,#FF5C47 30%,#8B5CF6 65%,#38BDF8);"></td></tr>
+<tr><td style="padding:28px 32px 8px;text-align:{{ 'right' if dir == 'rtl' else 'left' }};">
+<div style="font-size:13px;letter-spacing:.2px;color:#6B6F80;">{{ c.org_name or brand }}</div>
+<h1 style="margin:10px 0 0;font-size:22px;line-height:1.5;font-weight:700;color:#0B1020;">{{ c.heading }}</h1>
+</td></tr>
+<tr><td style="padding:8px 32px 8px;text-align:{{ 'right' if dir == 'rtl' else 'left' }};font-size:15px;line-height:1.9;color:#2A2F45;">
+{% if c.preformatted %}<div style="white-space:pre-wrap;margin:0 0 14px;">{{ c.preformatted }}</div>{% endif %}
+{% for p in c.paragraphs %}<p style="margin:0 0 12px;">{{ p }}</p>{% endfor %}
+</td></tr>
+{% if c.code %}
+<tr><td align="center" style="padding:12px 32px 18px;">
+<div dir="ltr" style="display:inline-block;padding:14px 26px;border-radius:16px;background:#F3EEFF;border:1px solid #DDD2FF;font-size:30px;font-weight:700;letter-spacing:10px;color:#3B1D8F;font-family:'Sora','Segoe UI',Arial,sans-serif;">{{ c.code }}</div>
+</td></tr>
+{% endif %}
+{% if c.button %}
+<tr><td align="center" style="padding:10px 32px 22px;">
+<a href="{{ c.button[1] }}" style="display:inline-block;padding:13px 28px;border-radius:14px;background:#0B1020;color:#FFFFFF;text-decoration:none;font-size:15px;font-weight:700;">{{ c.button[0] }}</a>
+<div dir="ltr" style="margin-top:12px;font-size:12px;color:#8A8FA3;word-break:break-all;">{{ c.button[1] }}</div>
+</td></tr>
+{% endif %}
+{% if c.footnote %}
+<tr><td style="padding:4px 32px 24px;text-align:{{ 'right' if dir == 'rtl' else 'left' }};font-size:13px;line-height:1.8;color:#6B6F80;">{{ c.footnote }}</td></tr>
+{% endif %}
+<tr><td style="padding:16px 32px;border-top:1px solid #F0EBE1;text-align:center;font-size:12px;color:#8A8FA3;">{{ t('email.footer', brand=brand) }}</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
