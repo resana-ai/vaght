@@ -1,0 +1,127 @@
+# Kadr (ATS) on the shared Resana Core. Kadr's own Core (apps/platform) *is* the shared Core image,
+# so this overlay adds only the product: API, intake, screening, publisher, web and careers.
+#   web      http://kadr.localhost:3100     careers  http://kadr.localhost:3110
+#   API      http://kadr-api.localhost:8100 (Core's gateway calls http://kadr-api:8000)
+x-kadr-image: &image
+  image: ${KADR_REGISTRY:-ghcr.io/resana-ai/kadr}/api:${KADR_TAG:-dev}
+x-kadr-env: &env
+  KADR_ENV: dev
+  KADR_LOG_JSON: "false"
+  KADR_BUS: kafka
+  KADR_KAFKA_BOOTSTRAP: redpanda:9092
+  KADR_DATABASE_URL: postgresql+asyncpg://kadr_app:kadr_app@postgres:5432/kadr
+  KADR_MIGRATION_DATABASE_URL: postgresql+asyncpg://kadr:kadr@postgres:5432/kadr
+  KADR_REDIS_URL: redis://valkey:6379/10
+  KADR_OIDC_ISSUER: http://core.localhost:8080
+  KADR_OIDC_JWKS_URL: http://core.localhost:8080/.well-known/jwks.json
+  KADR_PLATFORM_API_URL: http://core.localhost:8080/platform/v1
+  KADR_PLATFORM_TOKEN_URL: http://core.localhost:8080/oauth/token
+  KADR_PLATFORM_CLIENT_ID: kadr
+  KADR_PLATFORM_CLIENT_SECRET: kadr-dev-secret
+  KADR_PUBLIC_BASE_URL: http://kadr.localhost:3100
+  KADR_CAREERS_BASE_URL: http://kadr.localhost:3110
+  KADR_API_PUBLIC_URL: http://kadr-api.localhost:8100
+  KADR_GATEWAY_BASE_URL: http://kadr-api:8000
+  KADR_CAPTCHA_DIFFICULTY: "14"
+  KADR_ENCRYPTION_MASTER_KEY: dev-only-master-key-change-me-0123456789
+x-kadr: &kadr
+  restart: unless-stopped
+  depends_on:
+    core: { condition: service_healthy }
+    redpanda-init: { condition: service_completed_successfully }
+
+services:
+  kadr-migrate:
+    <<: [*kadr, *image]
+    environment: *env
+    command: ["kadr_api.migrate"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  kadr-api:
+    <<: [*kadr, *image]
+    environment: *env
+    command: ["kadr_api"]
+    ports: ["${KADR_API_PORT:-8100}:8000"]
+    networks:
+      default:
+        aliases: [kadr-api.localhost]
+    depends_on:
+      kadr-migrate: { condition: service_completed_successfully }
+      core: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      retries: 60
+
+  kadr-intake:
+    <<: *kadr
+    image: ${KADR_REGISTRY:-ghcr.io/resana-ai/kadr}/intake:${KADR_TAG:-dev}
+    command: ["kadr_intake"]
+    environment: &kadr-worker
+      KADR_INTAKE_KAFKA_BOOTSTRAP: redpanda:9092
+      KADR_INTAKE_API_URL: http://kadr-api:8000
+      KADR_INTAKE_PLATFORM_API_URL: http://core.localhost:8080/platform/v1
+      KADR_INTAKE_PLATFORM_TOKEN_URL: http://core.localhost:8080/oauth/token
+      KADR_INTAKE_DATABASE_URL: postgresql+asyncpg://kadr:kadr@postgres:5432/kadr
+      KADR_INTAKE_LOG_JSON: "false"
+      KADR_SCREENING_KAFKA_BOOTSTRAP: redpanda:9092
+      KADR_SCREENING_API_URL: http://kadr-api:8000
+      KADR_SCREENING_PLATFORM_API_URL: http://core.localhost:8080/platform/v1
+      KADR_SCREENING_PLATFORM_TOKEN_URL: http://core.localhost:8080/oauth/token
+      KADR_SCREENING_DATABASE_URL: postgresql+asyncpg://kadr:kadr@postgres:5432/kadr
+      KADR_SCREENING_LOG_JSON: "false"
+      KADR_PUBLISHER_KAFKA_BOOTSTRAP: redpanda:9092
+      KADR_PUBLISHER_API_URL: http://kadr-api:8000
+      KADR_PUBLISHER_PLATFORM_API_URL: http://core.localhost:8080/platform/v1
+      KADR_PUBLISHER_PLATFORM_TOKEN_URL: http://core.localhost:8080/oauth/token
+      KADR_PUBLISHER_DATABASE_URL: postgresql+asyncpg://kadr:kadr@postgres:5432/kadr
+      KADR_PUBLISHER_LOG_JSON: "false"
+      KADR_PUBLISHER_CAREERS_REVALIDATE_URL: http://kadr-careers:3100/api/revalidate
+      KADR_PUBLISHER_CAREERS_REVALIDATE_SECRET: dev-only-careers-revalidate-secret-0123456789
+    depends_on:
+      kadr-api: { condition: service_healthy }
+
+  kadr-screening:
+    <<: *kadr
+    image: ${KADR_REGISTRY:-ghcr.io/resana-ai/kadr}/screening:${KADR_TAG:-dev}
+    command: ["kadr_screening"]
+    environment: *kadr-worker
+    depends_on:
+      kadr-api: { condition: service_healthy }
+
+  kadr-publisher:
+    <<: *kadr
+    image: ${KADR_REGISTRY:-ghcr.io/resana-ai/kadr}/publisher:${KADR_TAG:-dev}
+    command: ["kadr_publisher"]
+    environment: *kadr-worker
+    depends_on:
+      kadr-api: { condition: service_healthy }
+
+  kadr-web:
+    image: ${KADR_REGISTRY:-ghcr.io/resana-ai/kadr}/web:${KADR_TAG:-dev}
+    restart: unless-stopped
+    environment: &kadr-web
+      KADR_API_INTERNAL_URL: http://kadr-api:8000
+      OIDC_ISSUER: http://core.localhost:8080
+      RESANA_COPILOT_URL: http://core.localhost:8080/copilot
+      OIDC_INTERNAL_URL: http://core.localhost:8080
+      OIDC_CLIENT_ID: kadr-web
+      OIDC_CLIENT_SECRET: kadr-web-dev-secret
+      WEB_PUBLIC_URL: http://kadr.localhost:3100
+      CAREERS_PUBLIC_URL: http://kadr.localhost:3110
+      CAREERS_UPLOAD_ORIGINS: http://core.localhost:8080
+      CAREERS_REVALIDATE_SECRET: dev-only-careers-revalidate-secret-0123456789
+      COOKIE_SECURE: "false"
+    ports: ["${KADR_WEB_PORT:-3100}:3000"]
+    depends_on:
+      kadr-api: { condition: service_healthy }
+
+  kadr-careers:
+    image: ${KADR_REGISTRY:-ghcr.io/resana-ai/kadr}/careers:${KADR_TAG:-dev}
+    restart: unless-stopped
+    environment: *kadr-web
+    ports: ["${KADR_CAREERS_PORT:-3110}:3100"]
+    depends_on:
+      kadr-api: { condition: service_healthy }
