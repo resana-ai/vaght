@@ -1,0 +1,8 @@
+# bin/resana-hire join ahanroba <dir> with RESANA_OBSERVABILITY=1: traces to the stack's collector.
+x-otel: &otel http://otel:4318
+
+services:
+  api:
+    environment: { AHANROBA_OTEL_ENDPOINT: *otel }
+  api-worker:
+    environment: { AHANROBA_OTEL_ENDPOINT: *otel }

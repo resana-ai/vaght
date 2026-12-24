@@ -1,0 +1,55 @@
+# Ahanroba (talent pools) joins the Resana Hire Stack as a Tier B product: it keeps its own Core
+# edition, data stores and sign-in, and uses the stack for what it shares with the others:
+#   - AI through LiteLLM (http://ai.localhost:4000) instead of calling a provider directly,
+#   - the shared Core's partner credentials to hand people to Kadr (kadr.transfers:write),
+#   - the shared Core's MCP gateway, which offers Ahanroba's tools to the browser companion and
+#     Resana Copilot for a workspace linked to a company (kadr_org_id in the org settings).
+# Used on top of Ahanroba's own compose.yaml by `bin/resana-hire join ahanroba <checkout>`.
+# Shared services are reached through the host (host-gateway), so service names never collide.
+x-shared-hosts: &hosts
+  extra_hosts:
+    - core.localhost:host-gateway
+    - ai.localhost:host-gateway
+    - kadr-api.localhost:host-gateway
+
+x-ai: &ai
+  CORE_OPENAI_BASE_URL: http://ai.localhost:4000/v1
+  CORE_OPENAI_API_KEY: ${LITELLM_MASTER_KEY:-sk-resana-dev-master}
+  CORE_AI_PROVIDER: openai
+  CORE_AI_MODEL_FAST: resana-fast
+  CORE_AI_MODEL_SMART: resana-chat
+  CORE_AI_FALLBACK_MODELS: '["resana-chat-free"]'
+  CORE_AI_FREE_MODELS_ONLY: "false"
+  CORE_AI_EXTRA_BODY: "{}"
+  CORE_AI_APP_NAME: Ahanroba (Resana Hire Stack)
+
+x-kadr: &kadr
+  AHANROBA_KADR_API_URL: http://kadr-api.localhost:${KADR_API_PORT:-8100}
+  AHANROBA_ECOSYSTEM_TOKEN_URL: http://core.localhost:${CORE_PORT:-8080}/oauth/token
+  AHANROBA_ECOSYSTEM_CLIENT_ID: ahanroba-api
+  AHANROBA_ECOSYSTEM_CLIENT_SECRET: ahanroba-api-dev-secret
+  AHANROBA_ECOSYSTEM_ISSUER: http://core.localhost:${CORE_PORT:-8080}
+  AHANROBA_ECOSYSTEM_MCP_URL: http://ahanroba-api.localhost:8000
+  AHANROBA_MCP_ALLOWED_HOSTS: '["localhost:8000", "api:8000", "ahanroba-api.localhost:8000"]'
+
+services:
+  core-migrate:
+    <<: *hosts
+    environment: *ai
+  core:
+    <<: *hosts
+    environment: *ai
+  core-worker:
+    <<: *hosts
+    environment: *ai
+  api:
+    <<: *hosts
+    environment: *kadr
+  api-worker:
+    <<: *hosts
+    environment: *kadr
+  mailpit: # the stack's Mailpit already has 8025
+    ports: !override ["${AHANROBA_MAILPIT_PORT:-8525}:8025"]
+  web:
+    environment:
+      RESANA_COPILOT_URL: http://core.localhost:8080/copilot
