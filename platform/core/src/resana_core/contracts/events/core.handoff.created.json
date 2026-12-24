@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/core.handoff.created.json",
+  "title": "core.handoff.created",
+  "description": "A file is handed to another product.",
+  "allOf": [
+    {
+      "$ref": "platform-event.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "core.handoff.created"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "handoff_id",
+        "from_product",
+        "to_product",
+        "user_id",
+        "purpose"
+      ],
+      "properties": {
+        "handoff_id": {
+          "type": "string"
+        },
+        "from_product": {
+          "type": "string",
+          "description": "A product id from the registry (kadr, fori, ...)."
+        },
+        "to_product": {
+          "type": "string",
+          "description": "A product id from the registry (kadr, fori, ...)."
+        },
+        "user_id": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "id": "evt_06H5K1TJZSVGZ6TQ4G0K7TFZKW",
+      "data": {
+        "purpose": "import_resume",
+        "user_id": "usr_06H5K1TG3NSDBAYJ3KC4FCNHNR",
+        "handoff_id": "hof_06H5K1TJZDRNS1BNP3C2605GCR",
+        "to_product": "kadr",
+        "from_product": "kadr"
+      },
+      "time": "2026-12-09T06:39:30.558371Z",
+      "type": "core.handoff.created",
+      "source": "resana/core",
+      "subject": "hof_06H5K1TJZDRNS1BNP3C2605GCR",
+      "specversion": "1.0",
+      "datacontenttype": "application/json"
+    }
+  ]
+}

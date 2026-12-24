@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/core.user.updated.json",
+  "title": "core.user.updated",
+  "description": "An account changes.",
+  "allOf": [
+    {
+      "$ref": "platform-event.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "core.user.updated"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "user_id",
+        "changed"
+      ],
+      "properties": {
+        "user_id": {
+          "type": "string"
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The names of the fields that changed."
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "specversion": "1.0",
+      "id": "evt_06H5K1Z0000000000000000000",
+      "source": "resana/core",
+      "type": "core.user.updated",
+      "subject": "usr_06H5K19TAXTB34T104D4W5J0AC",
+      "time": "2026-12-09T06:37:16.475568Z",
+      "datacontenttype": "application/json",
+      "data": {
+        "user_id": "usr_06H5K19TAXTB34T104D4W5J0AC",
+        "changed": [
+          "phone"
+        ]
+      }
+    }
+  ]
+}

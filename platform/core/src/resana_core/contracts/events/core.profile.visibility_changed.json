@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/core.profile.visibility_changed.json",
+  "title": "core.profile.visibility_changed",
+  "description": "A talent-network profile changes what it shows.",
+  "allOf": [
+    {
+      "$ref": "platform-event.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "core.profile.visibility_changed"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile_id",
+        "visibility",
+        "visible_fields",
+        "visibility_version"
+      ],
+      "properties": {
+        "profile_id": {
+          "type": "string"
+        },
+        "visibility": {
+          "enum": [
+            "discoverable",
+            "hidden"
+          ]
+        },
+        "visible_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "visibility_version": {
+          "type": "integer"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "id": "evt_06H5K1T6Y9VEF07D7V22MNVXZG",
+      "data": {
+        "profile_id": "prf_06H5K1T6XSTCNDJWAMJMK1TESR",
+        "visibility": "discoverable",
+        "visible_fields": [
+          "headline",
+          "city",
+          "experience_years",
+          "skills"
+        ],
+        "visibility_version": 1
+      },
+      "time": "2026-12-09T06:39:27.474838Z",
+      "type": "core.profile.visibility_changed",
+      "source": "resana/core",
+      "subject": "prf_06H5K1T6XSTCNDJWAMJMK1TESR",
+      "specversion": "1.0",
+      "datacontenttype": "application/json"
+    }
+  ]
+}

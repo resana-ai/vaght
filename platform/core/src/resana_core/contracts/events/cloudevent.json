@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/cloudevent.json",
+  "title": "Resana event envelope",
+  "description": "A CloudEvents 1.0 event in JSON as Core and every product put it on the bus. An event contract refers to it ($ref) and pins type and data, or inlines these attributes exactly.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "tenantid",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique per event: consumers deduplicate on it."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "format": "uri-reference",
+      "description": "Who published it: the product's public URL, or resana/core."
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){2,}$",
+      "description": "<product>.<noun>.<verb>; the event's topic is its first two parts."
+    },
+    "subject": {
+      "type": "string",
+      "description": "The partition key: what the event is about."
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "tenantid": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The org the event belongs to."
+    },
+    "data": {
+      "type": "object",
+      "description": "Ids and refs only: never a name, address, text or score."
+    }
+  }
+}

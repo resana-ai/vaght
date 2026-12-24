@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/core.file.scanned.json",
+  "title": "core.file.scanned",
+  "description": "A file's malware scan finished.",
+  "allOf": [
+    {
+      "$ref": "platform-event.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "core.file.scanned"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file_id",
+        "product",
+        "scan_status"
+      ],
+      "properties": {
+        "file_id": {
+          "type": "string"
+        },
+        "product": {
+          "type": "string",
+          "description": "A product id from the registry (kadr, fori, ...)."
+        },
+        "scan_status": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "id": "evt_06H5K1THHXV39AB9FDFDM9S5ER",
+      "data": {
+        "file_id": "file_06H5K1THG5V8Q9R96CFV5N2F0M",
+        "product": "kadr",
+        "scan_status": "not_scanned"
+      },
+      "time": "2026-12-09T06:39:30.191418Z",
+      "type": "core.file.scanned",
+      "source": "resana/core",
+      "subject": "file_06H5K1THG5V8Q9R96CFV5N2F0M",
+      "tenantid": "org_06H5K1TDJDRKDEH7WGS6YHANPR",
+      "specversion": "1.0",
+      "datacontenttype": "application/json"
+    }
+  ]
+}

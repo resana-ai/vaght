@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/core.user.created.json",
+  "title": "core.user.created",
+  "description": "An account is created.",
+  "allOf": [
+    {
+      "$ref": "platform-event.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "core.user.created"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "user_id"
+      ],
+      "properties": {
+        "user_id": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "id": "evt_06H5K19V4SSZ52DSSMYA1RFH6C",
+      "data": {
+        "user_id": "usr_06H5K19TAXTB34T104D4W5J0AC"
+      },
+      "time": "2026-12-09T06:37:13.382829Z",
+      "type": "core.user.created",
+      "source": "resana/core",
+      "subject": "usr_06H5K19TAXTB34T104D4W5J0AC",
+      "specversion": "1.0",
+      "datacontenttype": "application/json"
+    }
+  ]
+}

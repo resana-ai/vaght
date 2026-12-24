@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/core.reference.released.json",
+  "title": "core.reference.released",
+  "description": "A labor-law pack or holiday calendar is published.",
+  "allOf": [
+    {
+      "$ref": "platform-event.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "core.reference.released"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "version",
+        "year"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "labor_law or holidays."
+        },
+        "version": {
+          "type": "string"
+        },
+        "year": {
+          "type": "integer"
+        },
+        "region": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "id": "evt_06H5K1XC2HTTK0K4N2Q3XZ08SM",
+      "data": {
+        "kind": "holidays",
+        "year": 2026,
+        "region": "IR",
+        "version": "hov_06H5K1XC2HTTK0K4N2PR3EZ070"
+      },
+      "time": "2026-12-09T06:39:53.364529Z",
+      "type": "core.reference.released",
+      "source": "resana/core",
+      "subject": "holidays:IR:2026",
+      "specversion": "1.0",
+      "datacontenttype": "application/json"
+    }
+  ]
+}

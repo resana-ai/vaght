@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/core.product.registered.json",
+  "title": "core.product.registered",
+  "description": "A product's manifest is registered or changes.",
+  "allOf": [
+    {
+      "$ref": "platform-event.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "core.product.registered"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product",
+        "digest"
+      ],
+      "properties": {
+        "product": {
+          "type": "string",
+          "description": "A product id from the registry (kadr, fori, ...)."
+        },
+        "digest": {
+          "type": "string",
+          "description": "SHA-256 of the manifest."
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "id": "evt_06H5K1GE21SRK68VF1PNE79A2G",
+      "data": {
+        "digest": "64007a29b2f617187d6ec7d4c74b40e62522b5c9272586fabd205712813e0e55",
+        "product": "kadr"
+      },
+      "time": "2026-12-09T06:38:07.376122Z",
+      "type": "core.product.registered",
+      "source": "resana/core",
+      "subject": "kadr",
+      "specversion": "1.0",
+      "datacontenttype": "application/json"
+    }
+  ]
+}

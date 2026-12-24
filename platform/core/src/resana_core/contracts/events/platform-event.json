@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/platform-event.json",
+  "title": "Resana platform event envelope",
+  "description": "The envelope of Core's own events about the platform or a person rather than one org (core.user.*, core.product.registered, ...): tenantid is set only when an org is involved. Products never use it: their events belong to an org.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "time",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique per event: consumers deduplicate on it."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "format": "uri-reference",
+      "description": "Who published it: the product's public URL, or resana/core."
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){2,}$",
+      "description": "<product>.<noun>.<verb>; the event's topic is its first two parts."
+    },
+    "subject": {
+      "type": "string",
+      "description": "The partition key: what the event is about."
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "tenantid": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The org the event belongs to."
+    },
+    "data": {
+      "type": "object",
+      "description": "Ids and refs only: never a name, address, text or score."
+    }
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/core.message.inbound_email.json",
+  "title": "core.message.inbound_email",
+  "description": "Mail to an inbound address (Kadr's resume intake): it carries the mail itself.",
+  "allOf": [
+    {
+      "$ref": "platform-event.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "core.message.inbound_email"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message_id",
+        "ref",
+        "product",
+        "from",
+        "from_name",
+        "subject",
+        "body",
+        "file_id",
+        "file_name",
+        "content_type",
+        "attachments"
+      ],
+      "properties": {
+        "message_id": {
+          "type": "string"
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "product": {
+          "type": "string",
+          "description": "A product id from the registry (kadr, fori, ...)."
+        },
+        "from": {
+          "type": "string"
+        },
+        "from_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subject": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "file_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "content_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file_id": {
+                "type": "string"
+              },
+              "file_name": {
+                "type": "string"
+              },
+              "content_type": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "specversion": "1.0",
+      "id": "evt_06H5K1Z0000000000000000000",
+      "source": "resana/core",
+      "type": "core.message.inbound_email",
+      "subject": "imsg_06H5K1T1M9R990TD0E4RY2JDVW",
+      "time": "2026-12-09T06:37:16.475568Z",
+      "datacontenttype": "application/json",
+      "tenantid": "org_06H5K1W20000000000000000AA",
+      "data": {
+        "message_id": "imsg_06H5K1T1M9R990TD0E4RY2JDVW",
+        "ref": "job-backend",
+        "product": "kadr",
+        "from": "applicant@example.org",
+        "from_name": "An Applicant",
+        "subject": "Application: backend engineer",
+        "body": "My resume is attached.",
+        "file_id": "file_06H5K1W2WNRCNFEMMQBYHEH00M",
+        "file_name": "resume.pdf",
+        "content_type": "application/pdf",
+        "attachments": [
+          {
+            "file_id": "file_06H5K1W2WNRCNFEMMQBYHEH00M",
+            "file_name": "resume.pdf",
+            "content_type": "application/pdf"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://core.resana.ai/contracts/events/core.message.received.json",
+  "title": "core.message.received",
+  "description": "A reply arrives (e-mail, SMS, Resana chat). Its text is read from GET /messages/{message_id}.",
+  "allOf": [
+    {
+      "$ref": "platform-event.json"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "core.message.received"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message_id",
+        "product",
+        "channel",
+        "kind"
+      ],
+      "properties": {
+        "message_id": {
+          "type": "string"
+        },
+        "notification_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The notification (POST /notifications) the message carries."
+        },
+        "recipient_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Who it is for, as user:<id> or the product's ref; never an address."
+        },
+        "org_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "product": {
+          "type": "string",
+          "description": "A product id from the registry (kadr, fori, ...)."
+        },
+        "channel": {
+          "type": "string"
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reply_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sequence_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enrollment_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enrollment_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "step": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "in_reply_to": {
+          "type": "string"
+        },
+        "direction": {
+          "const": "inbound"
+        },
+        "request_id": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "id": "evt_06H5K1SZ7DSJ9ENR15B5SC5M7G",
+      "data": {
+        "ref": "campaign-757035",
+        "kind": "reply",
+        "step": 1,
+        "org_id": "org_06H5K1SXTSTCN6WJANJ3KMW6Q0",
+        "channel": "email",
+        "product": "ahanroba",
+        "direction": "inbound",
+        "reply_ref": null,
+        "message_id": "msg_06H5K1SZ5SSEF2YYJD98KM5ZD0",
+        "in_reply_to": "msg_06H5K1SYTHS3H9VT8VX2S838Z8",
+        "sequence_id": "seq_06H5K1SYHNVF908R19TF2KRZFR",
+        "enrollment_id": "enr_06H5K1SYJ1R119D62X513TVED4",
+        "recipient_ref": null,
+        "enrollment_ref": "cand-1",
+        "notification_id": null
+      },
+      "time": "2026-12-09T06:39:25.499846Z",
+      "type": "core.message.received",
+      "source": "resana/core",
+      "subject": "msg_06H5K1SZ5SSEF2YYJD98KM5ZD0",
+      "tenantid": "org_06H5K1SXTSTCN6WJANJ3KMW6Q0",
+      "specversion": "1.0",
+      "datacontenttype": "application/json"
+    }
+  ]
+}
