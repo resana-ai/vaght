@@ -1,0 +1,224 @@
+# Resana Hire Stack — the shared platform every product plugs into in ecosystem mode.
+#
+#   Keycloak (SSO) ─► Resana Core (Sign in with Resana, Platform API v1) ─► LiteLLM (AI gateway)
+#   PostgreSQL · Valkey · Redpanda (Kafka API) · MinIO (S3) · Qdrant (vectors) · Mailpit · LGTM
+#
+# Every public URL is http://<name>.localhost:<port>. Browsers resolve *.localhost to the loopback
+# address, and inside this network the same names are aliases of the containers, so one URL works
+# for a browser and for a service (OIDC issuers must match exactly).
+#
+# Usage (from the ecosystem/ directory):  ./bin/resana-hire up      (see README.md)
+# Docker Hub images come through ${MIRROR}; inside Iran point it at the Harbor proxy.
+name: resana-hire
+
+x-health: &health
+  interval: 5s
+  timeout: 5s
+  retries: 60
+  start_period: 20s
+
+x-core: &core
+  image: ${KADR_REGISTRY:-ghcr.io/resana-ai/kadr}/platform:${KADR_TAG:-dev}
+  env_file: [env/core.env]
+  # Tier B products run in their own compose projects and publish their APIs on the host; the MCP
+  # gateway reaches Ahanroba's /mcp through it.
+  extra_hosts:
+    - ahanroba-api.localhost:host-gateway
+  environment:
+    LITELLM_CORE_KEY: ${LITELLM_MASTER_KEY:-sk-resana-dev-master}
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redpanda: { condition: service_healthy }
+    minio-init: { condition: service_completed_successfully }
+    mailpit: { condition: service_started }
+
+networks:
+  default:
+    name: resana-hire
+
+services:
+  postgres:
+    image: ${MIRROR:-docker.io}/library/postgres:18-alpine
+    environment: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres }
+    command: ["postgres", "-c", "max_connections=400", "-c", "shared_buffers=256MB"]
+    volumes:
+      - pg:/var/lib/postgresql
+      - ../config/postgres/init.sh:/docker-entrypoint-initdb.d/10-resana.sh:ro
+    ports: ["${PG_PORT:-55432}:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d niroo"], <<: *health }
+
+  valkey:
+    image: ${MIRROR:-docker.io}/valkey/valkey:9-alpine
+    command: ["valkey-server", "--databases", "64", "--save", "", "--appendonly", "no"]
+    ports: ["${VALKEY_PORT:-6380}:6379"]
+    healthcheck: { test: ["CMD", "valkey-cli", "ping"], <<: *health }
+
+  redpanda:
+    image: ${MIRROR:-docker.io}/redpandadata/redpanda:v26.2.2
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=1G
+      - --overprovisioned
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:${KAFKA_PORT:-19092}
+      - --schema-registry-addr=0.0.0.0:8081
+    ports: ["${KAFKA_PORT:-19092}:19092", "${SCHEMA_REGISTRY_PORT:-18081}:8081"]
+    healthcheck: { test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"], <<: *health }
+
+  redpanda-init:
+    image: ${MIRROR:-docker.io}/redpandadata/redpanda:v26.2.2
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        rpk -X brokers=redpanda:9092 topic create --if-not-exists -p 3 $$(grep -v '^#' /topics.txt | tr '\n' ' ')
+    volumes: ["../config/redpanda/topics.txt:/topics.txt:ro"]
+    restart: "no"
+    depends_on:
+      redpanda: { condition: service_healthy }
+
+  console:
+    image: ${MIRROR:-docker.io}/redpandadata/console:v3.3.2
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+      SCHEMAREGISTRY_ENABLED: "true"
+      SCHEMAREGISTRY_URLS: http://redpanda:8081
+    ports: ["${CONSOLE_PORT:-8089}:8080"]
+    profiles: [tools]
+    depends_on:
+      redpanda: { condition: service_healthy }
+
+  # S3. MinIO's own images are no longer published; Silo (pgsty/minio) is a maintained build of the
+  # same server. One bucket per product; Pazira's has object lock for signed contracts (WORM).
+  minio:
+    image: ${MIRROR:-docker.io}/pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: resana
+      MINIO_ROOT_PASSWORD: dev-only-minio-secret
+      MINIO_SITE_REGION: ir-thr-1
+      # SSE-S3 needs a KMS key; base64 of the fictional "resana-dev-only-kms-key-32-bytes".
+      MINIO_KMS_SECRET_KEY: resana-dev:cmVzYW5hLWRldi1vbmx5LWttcy1rZXktMzItYnl0ZXM= # gitleaks:allow
+    ports: ["${MINIO_PORT:-9000}:9000", "${MINIO_CONSOLE_PORT:-9001}:9001"]
+    networks:
+      default:
+        aliases: [s3.localhost]
+    healthcheck: { test: ["CMD", "mc", "ready", "local"], <<: *health }
+    volumes: [minio:/data]
+
+  minio-init:
+    image: ${MIRROR:-docker.io}/pgsty/mc:RELEASE.2026-09-16T00-00-00Z
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        mc alias set local http://minio:9000 resana dev-only-minio-secret &&
+        for b in resana-files kadr moaref fori niroo ahanroba tavan sohbat tik vaght shafaf; do mc mb --ignore-existing local/$$b; done &&
+        mc mb --ignore-existing --with-lock local/pazira
+    restart: "no"
+    depends_on:
+      minio: { condition: service_healthy }
+
+  qdrant:
+    image: ${MIRROR:-docker.io}/qdrant/qdrant:v1.15.5
+    ports: ["${QDRANT_PORT:-6333}:6333"]
+    volumes: [qdrant:/qdrant/storage]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      <<: *health
+
+  mailpit:
+    image: ${MIRROR:-docker.io}/axllent/mailpit:v1.31
+    ports: ["${MAILPIT_PORT:-8025}:8025", "${SMTP_PORT:-1025}:1025"]
+    networks:
+      default:
+        aliases: [mail.localhost]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak
+      KC_HOSTNAME: http://sso.localhost:${SSO_PORT:-8180}
+      KC_HTTP_PORT: ${SSO_PORT:-8180}
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-dev-only-keycloak-admin}
+      JAVA_OPTS_KC_HEAP: -Xms256m -Xmx768m
+    volumes:
+      - ../config/keycloak/realm-resana.json:/opt/keycloak/data/import/realm-resana.json:ro
+      - ../config/keycloak/themes/resana:/opt/keycloak/themes/resana:ro
+    ports: ["${SSO_PORT:-8180}:${SSO_PORT:-8180}"]
+    networks:
+      default:
+        aliases: [sso.localhost]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q 'UP' <&3"]
+      <<: *health
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "2"]
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-resana-dev-master}
+      DATABASE_URL: postgresql://litellm:litellm@postgres:5432/litellm
+      REDIS_HOST: valkey
+      REDIS_PORT: "6379"
+      STORE_MODEL_IN_DB: "False"
+      UI_USERNAME: admin
+      UI_PASSWORD: ${LITELLM_UI_PASSWORD:-dev-only-litellm-ui}
+    volumes: ["../config/litellm/config.yaml:/app/config.yaml:ro"]
+    ports: ["${AI_PORT:-4000}:4000"]
+    networks:
+      default:
+        aliases: [ai.localhost]
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')\""]
+      <<: *health
+    depends_on:
+      postgres: { condition: service_healthy }
+      valkey: { condition: service_healthy }
+
+  core-migrate:
+    <<: *core
+    command: ["kadr_platform", "migrate"]
+    restart: "no"
+
+  core:
+    <<: *core
+    command: ["kadr_platform", "serve", "--port", "8080"]
+    ports: ["${CORE_PORT:-8080}:8080"]
+    networks:
+      default:
+        aliases: [core.localhost]
+    depends_on:
+      core-migrate: { condition: service_completed_successfully }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/readyz')"]
+      <<: *health
+
+  core-worker:
+    <<: *core
+    command: ["kadr_platform", "worker", "--port", "8019"]
+    depends_on:
+      core: { condition: service_healthy }
+
+  otel:
+    image: ${MIRROR:-docker.io}/grafana/otel-lgtm:0.37.0
+    ports: ["${GRAFANA_PORT:-3001}:3000"]
+    profiles: [observability]
+    healthcheck: { start_period: 5m, start_interval: 5s }
+
+volumes:
+  pg: {}
+  minio: {}
+  qdrant: {}
