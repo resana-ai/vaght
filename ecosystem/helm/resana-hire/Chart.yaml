@@ -1,0 +1,14 @@
+apiVersion: v2
+name: resana-hire
+description: >-
+  The Resana Hire Stack platform on Kubernetes — Resana Core (Sign in with Resana, Platform API),
+  Keycloak, LiteLLM, Redpanda, Valkey, MinIO, Qdrant and PostgreSQL — that Kadr, Pazira, Moaref,
+  Fori, Ahanroba and Niroo plug into with their own charts (values-ecosystem.yaml).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.31.0-0"
+keywords: [resana, hiring, ats, onboarding, keycloak, litellm, redpanda, qdrant]
+home: https://github.com/resana-ai/kadr/tree/main/ecosystem
+maintainers:
+  - name: Resana platform team

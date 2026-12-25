@@ -1,0 +1,183 @@
+# The Resana Hire Stack platform. Products install their own charts with values-ecosystem.yaml,
+# which point at the service names below (core, postgres, redpanda, valkey, minio, qdrant, ...).
+#
+#   helm upgrade --install resana-hire ./helm/resana-hire -n resana-hire --create-namespace \
+#     --set secrets.openrouterApiKey=$OPENROUTER_API_KEY
+#
+# Defaults are for a development cluster (kind, k3d, minikube). For staging and production set
+# secrets.create=false and provide `secrets.existingSecret` (ExternalSecrets/Vault), and point
+# postgres/redpanda/minio at managed services (CloudNativePG, Redpanda operator, S3) by disabling
+# the bundled ones and setting the matching `external.*` URLs.
+
+# Public DNS suffix: core.<domain>, sso.<domain>, ai.<domain>, kadr.<domain>, pazira.<domain> ...
+domain: resana.localhost
+scheme: http
+# Prefix for every object name; empty keeps the short, predictable service names products use.
+namePrefix: ""
+imageRegistry: docker.io # Docker Hub images (a Harbor proxy inside Iran)
+imagePullSecrets: []
+storageClass: "" # cluster default
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations: {}
+  tls: [] # e.g. [{ secretName: resana-hire-tls, hosts: [core.resana.ai, sso.resana.ai, ai.resana.ai] }]
+
+# Gateway API instead of (or next to) Ingress: one HTTPRoute per public host.
+gatewayApi:
+  enabled: false
+  parentRef: { name: public, namespace: envoy-gateway-system, sectionName: https }
+
+networkPolicy:
+  enabled: true
+  # Namespaces whose pods may call the platform (the products' namespaces, the ingress controller).
+  allowNamespaces: [kadr, pazira, moaref, fori, ahanroba, niroo, tavan, sohbat, tik, vaght, shafaf, ingress-nginx, envoy-gateway-system]
+
+secrets:
+  # Development only: the chart writes one Secret with fictional values. Staging and production
+  # set create=false and name a Secret (ExternalSecrets/Vault) with the same keys.
+  create: true
+  existingSecret: ""
+  openrouterApiKey: "" # LiteLLM's upstream key; empty = AI features fall back to rules
+  litellmMasterKey: sk-resana-dev-master
+  postgresPassword: dev-only-postgres
+  coreSecretKey: dev-only-resana-core-secret-key-0123456789
+  ssoClientSecret: resana-core-sso-dev-secret
+  keycloakAdminPassword: dev-only-keycloak-admin
+  minioRootPassword: dev-only-minio-secret
+  # OAuth client secrets are "<client id>-dev-secret" unless listed here.
+  clientSecrets: {}
+
+# Products the shared Core knows: one service client each (client credentials), web clients with
+# their redirect URIs, and the cross-product scopes a partner may ask for (an allow-list).
+products:
+  kadr:
+    services: [kadr, kadr-publisher, kadr-intake, kadr-screening]
+    web: { kadr-web: /api/auth/callback }
+  pazira:
+    services: [pazira]
+    web: { pazira-web: /api/auth/callback }
+    public: { pazira-portal: /welcome/api/auth/callback } # PKCE only, no client secret
+  moaref:
+    services: [moaref]
+    web: { moaref-web: /api/auth/callback }
+  fori:
+    services: [fori, fori-bot]
+    web: { fori-web: /api/auth/callback }
+  vaght:
+    services: [vaght]
+    web: { vaght-web: /api/auth/callback }
+  shafaf:
+    services: [shafaf]
+    web: { shafaf-web: /api/auth/callback }
+  tavan:
+    services: [tavan]
+    web: { tavan-web: /api/auth/callback, tavan-player: /api/auth/callback }
+  sohbat:
+    services: [sohbat]
+    web: { sohbat-web: /api/auth/callback, sohbat-room: /api/auth/callback }
+  tik:
+    services: [tik]
+    web: { tik-web: /api/auth/callback }
+    public: { tik-portal: /api/auth/callback } # PKCE only, no client secret
+  ahanroba:
+    services: [ahanroba-api]
+    partnerScopes: { ahanroba-api: [kadr.transfers:write] }
+  niroo:
+    services: [niroo-api]
+    partnerScopes: { niroo-api: [kadr.transfers:write, pazira.new_hires:write] }
+
+# OpenTelemetry collector (OTLP/HTTP) for Core's traces, e.g.
+# http://otel-collector.observability.svc:4318. Core passes trace context to every product it
+# calls; point each product's <PRODUCT>_OTEL_ENDPOINT (values-ecosystem.yaml) at the same
+# collector to follow one copilot run across products. Empty: no tracing.
+otlpEndpoint: ""
+
+core:
+  enabled: true
+  environment: dev # dev | staging | production (production needs https, SMTP and a 32+ char secret)
+  image: { repository: ghcr.io/resana-ai/kadr/platform, tag: dev, pullPolicy: IfNotPresent }
+  replicas: 2
+  workerReplicas: 1
+  autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 70 }
+  resources:
+    requests: { cpu: 200m, memory: 384Mi }
+    limits: { memory: 1Gi }
+  sso:
+    enabled: true
+    createOrgs: true
+    defaultRole: viewer
+  # Extra PLATFORM_* settings (strings), e.g. PLATFORM_SMTP_HOST for a real mail relay.
+  env: {}
+
+keycloak:
+  enabled: true
+  image: { repository: quay.io/keycloak/keycloak, tag: "26.4" }
+  importRealm: true # the demo realm (DigiNow) — switch off once a real realm exists
+  resources:
+    requests: { cpu: 250m, memory: 768Mi }
+    limits: { memory: 1536Mi }
+
+litellm:
+  enabled: true
+  image: { repository: ghcr.io/berriai/litellm, tag: main-stable }
+  replicas: 1
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { memory: 2Gi }
+
+postgres:
+  enabled: true
+  image: { repository: library/postgres, tag: 18-alpine }
+  storage: 10Gi
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 2Gi }
+
+valkey:
+  enabled: true
+  image: { repository: valkey/valkey, tag: 9-alpine }
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 512Mi }
+
+redpanda:
+  enabled: true
+  image: { repository: redpandadata/redpanda, tag: v26.2.2 }
+  storage: 10Gi
+  partitions: 3
+  resources:
+    requests: { cpu: 500m, memory: 1280Mi }
+    limits: { memory: 2Gi }
+
+minio:
+  enabled: true
+  image: { repository: pgsty/minio, tag: RELEASE.2026-08-04T00-00-00Z }
+  clientImage: { repository: pgsty/mc, tag: RELEASE.2026-09-16T00-00-00Z }
+  storage: 20Gi
+  buckets: [resana-files, kadr, moaref, fori, niroo, ahanroba, tavan, sohbat, tik, vaght, shafaf]
+  lockedBuckets: [pazira] # object lock (WORM) for signed contracts
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+
+qdrant:
+  enabled: true
+  image: { repository: qdrant/qdrant, tag: v1.15.5 }
+  storage: 10Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 2Gi }
+
+mailpit:
+  enabled: true # development mail catcher; set core.env.PLATFORM_SMTP_* and disable it in production
+  image: { repository: axllent/mailpit, tag: v1.31 }
+
+# Managed services used when the bundled ones are disabled.
+external:
+  databaseUrl: "" # postgresql+asyncpg://platform:...@host:5432/platform
+  kafkaBootstrap: ""
+  redisUrl: ""
+  s3Endpoint: ""
+  qdrantUrl: ""
