@@ -1,0 +1,357 @@
+{
+  "realm": "resana",
+  "displayName": "Resana",
+  "displayNameHtml": "Resana · رسانا",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "verifyEmail": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 10,
+  "maxFailureWaitSeconds": 900,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "fa",
+    "en"
+  ],
+  "defaultLocale": "fa",
+  "loginTheme": "resana",
+  "organizationsEnabled": true,
+  "passwordPolicy": "length(10) and notUsername and notEmail",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 28800,
+  "ssoSessionMaxLifespan": 86400,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "webAuthnPolicyPasswordlessRpEntityName": "Resana",
+  "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
+  "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
+  "webAuthnPolicyPasswordlessPasskeysEnabled": true,
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "sso@resana.local",
+    "fromDisplayName": "Resana SSO"
+  },
+  "clients": [
+    {
+      "clientId": "resana-core",
+      "name": "Resana Core",
+      "description": "Sign in with Resana: Core brokers every product's login to this realm.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "resana-core-sso-dev-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [
+        "http://core.localhost:8080/sso/callback",
+        "http://localhost:8080/sso/callback"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "rootUrl": "http://core.localhost:8080",
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://core.localhost:8080/*##http://localhost:8080/*",
+        "frontchannel.logout.session.required": "true"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "offline_access",
+        "organization"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "negar@diginow.example",
+      "email": "negar@diginow.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Negar",
+      "lastName": "Ahmadi",
+      "attributes": {
+        "locale": [
+          "fa"
+        ],
+        "name_fa": [
+          "نگار احمدی"
+        ],
+        "title": [
+          "Head of People"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Resana-Demo-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "sara@diginow.example",
+      "email": "sara@diginow.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Sara",
+      "lastName": "Mohammadi",
+      "attributes": {
+        "locale": [
+          "fa"
+        ],
+        "name_fa": [
+          "سارا محمدی"
+        ],
+        "title": [
+          "Recruiter"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Resana-Demo-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "bahram@diginow.example",
+      "email": "bahram@diginow.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Bahram",
+      "lastName": "Karimi",
+      "attributes": {
+        "locale": [
+          "fa"
+        ],
+        "name_fa": [
+          "بهرام کریمی"
+        ],
+        "title": [
+          "Engineering manager"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Resana-Demo-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "ali@diginow.example",
+      "email": "ali@diginow.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Ali",
+      "lastName": "Jafari",
+      "attributes": {
+        "locale": [
+          "fa"
+        ],
+        "name_fa": [
+          "علی جعفری"
+        ],
+        "title": [
+          "Software engineer"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Resana-Demo-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "mehdi@diginow.example",
+      "email": "mehdi@diginow.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Mehdi",
+      "lastName": "Sadeghi",
+      "attributes": {
+        "locale": [
+          "fa"
+        ],
+        "name_fa": [
+          "مهدی صادقی"
+        ],
+        "title": [
+          "CEO"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Resana-Demo-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "javad@diginow.example",
+      "email": "javad@diginow.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Javad",
+      "lastName": "Rahimi",
+      "attributes": {
+        "locale": [
+          "fa"
+        ],
+        "name_fa": [
+          "جواد رحیمی"
+        ],
+        "title": [
+          "IT"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Resana-Demo-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "leila@diginow.example",
+      "email": "leila@diginow.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Leila",
+      "lastName": "Amini",
+      "attributes": {
+        "locale": [
+          "fa"
+        ],
+        "name_fa": [
+          "لیلا امینی"
+        ],
+        "title": [
+          "Legal counsel"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Resana-Demo-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "hamid@diginow.example",
+      "email": "hamid@diginow.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Hamid",
+      "lastName": "Rostami",
+      "attributes": {
+        "locale": [
+          "fa"
+        ],
+        "name_fa": [
+          "حمید رستمی"
+        ],
+        "title": [
+          "Branch manager"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Resana-Demo-2026!",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "service-account-resana-core",
+      "enabled": true,
+      "serviceAccountClientId": "resana-core",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "query-users",
+          "view-realm",
+          "manage-users"
+        ]
+      }
+    }
+  ],
+  "organizations": [
+    {
+      "name": "DigiNow",
+      "alias": "diginow",
+      "enabled": true,
+      "description": "دیجی‌نو — a fictional Tehran e-commerce company used by every demo.",
+      "domains": [
+        {
+          "name": "diginow.example",
+          "verified": true
+        }
+      ],
+      "members": [
+        {
+          "username": "negar@diginow.example",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "sara@diginow.example",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "bahram@diginow.example",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "ali@diginow.example",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "mehdi@diginow.example",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "javad@diginow.example",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "leila@diginow.example",
+          "membershipType": "UNMANAGED"
+        },
+        {
+          "username": "hamid@diginow.example",
+          "membershipType": "UNMANAGED"
+        }
+      ]
+    }
+  ]
+}
