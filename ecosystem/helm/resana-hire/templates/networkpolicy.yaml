@@ -1,0 +1,19 @@
+{{- if .Values.networkPolicy.enabled }}
+# Platform pods accept traffic only from this namespace, the product namespaces and the ingress
+# controller; egress stays open (LiteLLM reaches the model providers, Core reaches webhooks).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "rh.n" (list . "platform-ingress") }}
+  labels: {{- include "rh.labels" (list . "platform") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/part-of: resana-hire }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        {{- range .Values.networkPolicy.allowNamespaces }}
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ . }} } }
+        {{- end }}
+{{- end }}

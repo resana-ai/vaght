@@ -1,0 +1,45 @@
+{{- if .Values.qdrant.enabled }}
+{{- $name := include "rh.n" (list . "qdrant") }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "qdrant") | nindent 4 }}
+spec:
+  selector: {{- include "rh.selector" (list . "qdrant") | nindent 4 }}
+  ports:
+    - { name: http, port: 6333, targetPort: http }
+    - { name: grpc, port: 6334, targetPort: grpc }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "qdrant") | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels: {{- include "rh.selector" (list . "qdrant") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "rh.labels" (list . "qdrant") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "rh.pullSecrets" . | nindent 6 }}
+      securityContext: {{- include "rh.podSecurity" nil | nindent 8 }}
+      containers:
+        - name: qdrant
+          image: {{ include "rh.image" (list . .Values.qdrant.image) }}
+          ports:
+            - { name: http, containerPort: 6333 }
+            - { name: grpc, containerPort: 6334 }
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /livez, port: http }, initialDelaySeconds: 10, periodSeconds: 20 }
+          resources: {{- toYaml .Values.qdrant.resources | nindent 12 }}
+          securityContext: {{- include "rh.containerSecurity" . | nindent 12 }}
+          volumeMounts: [{ name: data, mountPath: /qdrant/storage }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: {{- include "rh.storage" (list . .Values.qdrant.storage) | nindent 8 }}
+{{- end }}

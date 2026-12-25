@@ -1,0 +1,65 @@
+{{- if .Values.litellm.enabled }}
+{{- $name := include "rh.n" (list . "litellm") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "litellm") | nindent 4 }}
+data:
+  config.yaml: {{ .Files.Get "files/litellm.yaml" | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "litellm") | nindent 4 }}
+spec:
+  selector: {{- include "rh.selector" (list . "litellm") | nindent 4 }}
+  ports: [{ name: http, port: 4000, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "litellm") | nindent 4 }}
+spec:
+  replicas: {{ .Values.litellm.replicas }}
+  selector:
+    matchLabels: {{- include "rh.selector" (list . "litellm") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "rh.labels" (list . "litellm") | nindent 8 }}
+      annotations:
+        checksum/config: {{ .Files.Get "files/litellm.yaml" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "rh.pullSecrets" . | nindent 6 }}
+      securityContext: {{- include "rh.podSecurity" nil | nindent 8 }}
+      containers:
+        - name: litellm
+          image: {{ include "rh.image" (list . .Values.litellm.image) }}
+          args: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "2"]
+          env:
+            - { name: DATABASE_URL, value: "postgresql://litellm:litellm@{{ include "rh.n" (list . "postgres") }}:5432/litellm" }
+            - { name: REDIS_HOST, value: {{ include "rh.n" (list . "valkey") }} }
+            - { name: REDIS_PORT, value: "6379" }
+            - { name: STORE_MODEL_IN_DB, value: "False" }
+            - name: OPENROUTER_API_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "rh.secret" . }}, key: OPENROUTER_API_KEY } }
+            - name: LITELLM_MASTER_KEY
+              valueFrom: { secretKeyRef: { name: {{ include "rh.secret" . }}, key: LITELLM_MASTER_KEY } }
+          ports: [{ name: http, containerPort: 4000 }]
+          startupProbe:
+            httpGet: { path: /health/liveliness, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe: { httpGet: { path: /health/readiness, port: http }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /health/liveliness, port: http }, periodSeconds: 20 }
+          resources: {{- toYaml .Values.litellm.resources | nindent 12 }}
+          securityContext: {{- include "rh.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: config, mountPath: /app/config.yaml, subPath: config.yaml, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: {{ $name }} }
+{{- end }}

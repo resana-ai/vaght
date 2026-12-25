@@ -1,0 +1,37 @@
+{{- if .Values.valkey.enabled }}
+{{- $name := include "rh.n" (list . "valkey") }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "valkey") | nindent 4 }}
+spec:
+  selector: {{- include "rh.selector" (list . "valkey") | nindent 4 }}
+  ports: [{ name: redis, port: 6379, targetPort: redis }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "valkey") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "rh.selector" (list . "valkey") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "rh.labels" (list . "valkey") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "rh.pullSecrets" . | nindent 6 }}
+      securityContext: {{- include "rh.podSecurity" 999 | nindent 8 }}
+      containers:
+        - name: valkey
+          image: {{ include "rh.image" (list . .Values.valkey.image) }}
+          args: ["valkey-server", "--databases", "64", "--save", "", "--appendonly", "no"]
+          ports: [{ name: redis, containerPort: 6379 }]
+          readinessProbe: { exec: { command: ["valkey-cli", "ping"] }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: redis }, initialDelaySeconds: 10, periodSeconds: 20 }
+          resources: {{- toYaml .Values.valkey.resources | nindent 12 }}
+          securityContext: {{- include "rh.containerSecurity" . | nindent 12 }}
+{{- end }}

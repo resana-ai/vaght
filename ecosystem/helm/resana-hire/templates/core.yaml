@@ -1,0 +1,157 @@
+{{- if .Values.core.enabled }}
+{{- $name := include "rh.n" (list . "core") }}
+{{- $ai := printf "http://%s:4000/v1" (include "rh.n" (list . "litellm")) }}
+{{- $env := .Values.core.environment | default "dev" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "core") | nindent 4 }}
+data:
+  PLATFORM_ENV: {{ $env | quote }}
+  PLATFORM_LOG_JSON: "true"
+  PLATFORM_ISSUER: {{ include "rh.url" (list . "core") | quote }}
+  PLATFORM_PUBLIC_URL: {{ include "rh.url" (list . "core") | quote }}
+  PLATFORM_SECURE_COOKIES: {{ eq .Values.scheme "https" | quote }}
+  PLATFORM_REDIS_URL: {{ .Values.external.redisUrl | default (printf "redis://%s:6379/1" (include "rh.n" (list . "valkey"))) | quote }}
+  PLATFORM_KAFKA_BOOTSTRAP: {{ .Values.external.kafkaBootstrap | default (printf "%s:9092" (include "rh.n" (list . "redpanda"))) | quote }}
+  PLATFORM_STORAGE_BACKEND: s3
+  PLATFORM_S3_ENDPOINT: {{ .Values.external.s3Endpoint | default (printf "http://%s:9000" (include "rh.n" (list . "minio"))) | quote }}
+  PLATFORM_S3_BUCKET: resana-files
+  PLATFORM_S3_REGION: ir-thr-1
+  PLATFORM_S3_ACCESS_KEY: resana
+  PLATFORM_QDRANT_URL: {{ .Values.external.qdrantUrl | default (printf "http://%s:6333" (include "rh.n" (list . "qdrant"))) | quote }}
+  {{- if .Values.mailpit.enabled }}
+  PLATFORM_SMTP_HOST: {{ include "rh.n" (list . "mailpit") }}
+  PLATFORM_SMTP_PORT: "1025"
+  PLATFORM_SMTP_STARTTLS: "false"
+  {{- end }}
+  PLATFORM_MAIL_FROM: "Resana <no-reply@{{ .Values.domain }}>"
+  PLATFORM_LLM_PATIENCE_SECONDS: "60"
+  PLATFORM_LLM_PROVIDERS: {{ list (dict "name" "litellm" "kind" "openai" "base_url" $ai "api_key_env" "LITELLM_CORE_KEY" "external" true "data_collection" "deny" "max_concurrency" 6 "timeout_seconds" 120 "tagging" true "models" (list (dict "id" "resana-chat" "structured" "json_schema") (dict "id" "resana-fast" "structured" "json_schema") (dict "id" "resana-reasoning" "structured" "json_schema") (dict "id" "resana-chat-free" "structured" "json_object"))) | toJson | quote }}
+  PLATFORM_EMBEDDING_PROVIDER: {{ dict "name" "litellm" "base_url" $ai "api_key_env" "LITELLM_CORE_KEY" "external" true "models" (list "resana-embed") | toJson | quote }}
+  {{- with .Values.otlpEndpoint }}
+  PLATFORM_OTEL_ENDPOINT: {{ . | quote }}
+  {{- end }}
+  {{- range $key, $value := .Values.core.env }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+---
+{{- if .Values.secrets.create }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}-database
+  labels: {{- include "rh.labels" (list . "core") | nindent 4 }}
+type: Opaque
+stringData:
+  PLATFORM_DATABASE_URL: {{ include "rh.databaseUrl" . | quote }}
+---
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "core") | nindent 4 }}
+spec:
+  selector: {{- include "rh.selector" (list . "core") | nindent 4 }}
+  ports: [{ name: http, port: 8080, targetPort: http }]
+{{- range $component := list "core" "core-worker" "core-migrate" }}
+---
+{{- $job := eq $component "core-migrate" }}
+apiVersion: {{ if $job }}batch/v1{{ else }}apps/v1{{ end }}
+kind: {{ if $job }}Job{{ else }}Deployment{{ end }}
+metadata:
+  name: {{ include "rh.n" (list $ $component) }}{{ if $job }}-{{ $.Release.Revision }}{{ end }}
+  labels: {{- include "rh.labels" (list $ $component) | nindent 4 }}
+spec:
+  {{- if $job }}
+  backoffLimit: 20
+  ttlSecondsAfterFinished: 3600
+  {{- else }}
+  {{- if not (and (eq $component "core") $.Values.core.autoscaling.enabled) }}
+  replicas: {{ if eq $component "core" }}{{ $.Values.core.replicas }}{{ else }}{{ $.Values.core.workerReplicas }}{{ end }}
+  {{- end }}
+  selector:
+    matchLabels: {{- include "rh.selector" (list $ $component) | nindent 6 }}
+  {{- end }}
+  template:
+    metadata:
+      labels: {{- include "rh.labels" (list $ $component) | nindent 8 }}
+      annotations:
+        checksum/clients: {{ include "rh.clients" $ | sha256sum }}
+    spec:
+      {{- if $job }}
+      restartPolicy: OnFailure
+      {{- end }}
+      automountServiceAccountToken: false
+      {{- include "rh.pullSecrets" $ | nindent 6 }}
+      securityContext: {{- include "rh.podSecurity" 10001 | nindent 8 }}
+      {{- if eq $component "core" }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "rh.selector" (list $ "core") | nindent 14 }}
+      {{- end }}
+      containers:
+        - name: {{ $component }}
+          image: {{ include "rh.image" (list $ $.Values.core.image) }}
+          imagePullPolicy: {{ $.Values.core.image.pullPolicy }}
+          args:
+            {{- if eq $component "core" }} ["kadr_platform", "serve", "--port", "8080"]
+            {{- else if eq $component "core-worker" }} ["kadr_platform", "worker", "--port", "8019"]
+            {{- else }} ["kadr_platform", "migrate"]
+            {{- end }}
+          envFrom:
+            - configMapRef: { name: {{ $name }} }
+            - secretRef: { name: {{ include "rh.secret" $ }} }
+            {{- if $.Values.secrets.create }}
+            - secretRef: { name: {{ $name }}-database }
+            {{- end }}
+          {{- if eq $component "core" }}
+          ports: [{ name: http, containerPort: 8080 }]
+          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 20 }
+          {{- else if eq $component "core-worker" }}
+          ports: [{ name: health, containerPort: 8019 }]
+          livenessProbe: { tcpSocket: { port: health }, initialDelaySeconds: 30, periodSeconds: 30 }
+          {{- end }}
+          resources: {{- toYaml $.Values.core.resources | nindent 12 }}
+          securityContext:
+            {{- include "rh.containerSecurity" $ | nindent 12 }}
+            readOnlyRootFilesystem: true
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes:
+        - { name: tmp, emptyDir: {} }
+{{- end }}
+{{- if .Values.core.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "core") | nindent 4 }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ $name }} }
+  minReplicas: {{ .Values.core.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.core.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: {{ .Values.core.autoscaling.targetCPUUtilizationPercentage }} }
+{{- end }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "core") | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {{- include "rh.selector" (list . "core") | nindent 6 }}
+{{- end }}

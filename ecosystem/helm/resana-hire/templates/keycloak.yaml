@@ -1,0 +1,91 @@
+{{- if .Values.keycloak.enabled }}
+{{- $name := include "rh.n" (list . "keycloak") }}
+{{- $core := include "rh.url" (list . "core") }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}-realm
+  labels: {{- include "rh.labels" (list . "keycloak") | nindent 4 }}
+type: Opaque
+stringData:
+  realm-resana.json: {{ .Files.Get "files/realm-resana.json" | replace "http://core.localhost:8080" $core | replace "resana-core-sso-dev-secret" .Values.secrets.ssoClientSecret | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-theme
+  labels: {{- include "rh.labels" (list . "keycloak") | nindent 4 }}
+binaryData:
+  resana-keycloak-theme.jar: {{ .Files.Get "files/resana-keycloak-theme.jar" | b64enc }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "keycloak") | nindent 4 }}
+spec:
+  selector: {{- include "rh.selector" (list . "keycloak") | nindent 4 }}
+  ports: [{ name: http, port: 8080, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "rh.labels" (list . "keycloak") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "rh.selector" (list . "keycloak") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "rh.labels" (list . "keycloak") | nindent 8 }}
+      annotations:
+        checksum/theme: {{ .Files.Get "files/resana-keycloak-theme.jar" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "rh.pullSecrets" . | nindent 6 }}
+      securityContext: {{- include "rh.podSecurity" 1000 | nindent 8 }}
+      containers:
+        - name: keycloak
+          image: {{ include "rh.image" (list . .Values.keycloak.image) }}
+          args: {{ if .Values.keycloak.importRealm }}["start-dev", "--import-realm"]{{ else }}["start-dev"]{{ end }}
+          env:
+            - { name: KC_DB, value: postgres }
+            - { name: KC_DB_URL, value: "jdbc:postgresql://{{ include "rh.n" (list . "postgres") }}:5432/keycloak" }
+            - { name: KC_DB_USERNAME, value: keycloak }
+            - { name: KC_DB_PASSWORD, value: keycloak }
+            - { name: KC_HOSTNAME, value: {{ include "rh.url" (list . "sso") | quote }} }
+            - { name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC, value: "true" }
+            - { name: KC_HTTP_ENABLED, value: "true" }
+            - { name: KC_PROXY_HEADERS, value: xforwarded }
+            - { name: KC_HEALTH_ENABLED, value: "true" }
+            - { name: KC_BOOTSTRAP_ADMIN_USERNAME, value: admin }
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: {{ include "rh.secret" . }}, key: KC_BOOTSTRAP_ADMIN_PASSWORD } }
+            - { name: JAVA_OPTS_KC_HEAP, value: "-Xms256m -Xmx768m" }
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: management, containerPort: 9000 }
+          startupProbe:
+            httpGet: { path: /health/started, port: management }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe: { httpGet: { path: /health/ready, port: management }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /health/live, port: management }, periodSeconds: 20 }
+          resources: {{- toYaml .Values.keycloak.resources | nindent 12 }}
+          securityContext: {{- include "rh.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - name: theme
+              mountPath: /opt/keycloak/providers/resana-keycloak-theme.jar
+              subPath: resana-keycloak-theme.jar
+              readOnly: true
+            - name: realm
+              mountPath: /opt/keycloak/data/import/realm-resana.json
+              subPath: realm-resana.json
+              readOnly: true
+      volumes:
+        - name: theme
+          configMap: { name: {{ $name }}-theme }
+        - name: realm
+          secret: { secretName: {{ $name }}-realm }
+{{- end }}

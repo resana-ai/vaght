@@ -1,0 +1,19 @@
+The Resana Hire Stack platform is starting in namespace {{ .Release.Namespace }}.
+
+  Resana Core   {{ include "rh.url" (list . "core") }}        (Sign in with Resana, Platform API v1)
+  Keycloak      {{ include "rh.url" (list . "sso") }}/admin  (admin / secrets.keycloakAdminPassword)
+  LiteLLM       {{ include "rh.url" (list . "ai") }}/ui
+{{- if .Values.mailpit.enabled }}
+  Mailpit       {{ include "rh.url" (list . "mail") }}
+{{- end }}
+
+Products plug in with their own charts and values-ecosystem.yaml, e.g.
+  helm upgrade --install pazira oci://ghcr.io/resana-ai/charts/pazira -n pazira --create-namespace \
+    -f values-ecosystem.yaml --set domain={{ .Values.domain }}
+
+Service names products use: core:8080, postgres:5432, redpanda:9092, valkey:6379, minio:9000,
+qdrant:6333, litellm:4000 (all in {{ .Release.Namespace }}).
+{{- if and .Values.secrets.create (eq .Values.secrets.openrouterApiKey "") }}
+
+Note: secrets.openrouterApiKey is empty, so AI features answer with their rule-based fallbacks.
+{{- end }}

@@ -1,0 +1,45 @@
+{{- $hosts := dict }}
+{{- if .Values.core.enabled }}{{ $_ := set $hosts "core" (list (include "rh.n" (list . "core")) 8080) }}{{ end }}
+{{- if .Values.keycloak.enabled }}{{ $_ := set $hosts "sso" (list (include "rh.n" (list . "keycloak")) 8080) }}{{ end }}
+{{- if .Values.litellm.enabled }}{{ $_ := set $hosts "ai" (list (include "rh.n" (list . "litellm")) 4000) }}{{ end }}
+{{- if .Values.mailpit.enabled }}{{ $_ := set $hosts "mail" (list (include "rh.n" (list . "mailpit")) 8025) }}{{ end }}
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "rh.n" (list . "platform") }}
+  labels: {{- include "rh.labels" (list . "platform") | nindent 4 }}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 20m
+    nginx.ingress.kubernetes.io/proxy-buffer-size: 16k
+    {{- with .Values.ingress.annotations }}{{ toYaml . | nindent 4 }}{{ end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- with .Values.ingress.tls }}
+  tls: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range $host, $target := $hosts }}
+    - host: {{ printf "%s.%s" $host $.Values.domain }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: {{ index $target 0 }}, port: { number: {{ index $target 1 }} } } }
+    {{- end }}
+{{- end }}
+{{- if .Values.gatewayApi.enabled }}
+{{- range $host, $target := $hosts }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "rh.n" (list $ $host) }}
+  labels: {{- include "rh.labels" (list $ $host) | nindent 4 }}
+spec:
+  parentRefs: [{{ toJson $.Values.gatewayApi.parentRef }}]
+  hostnames: [{{ printf "%s.%s" $host $.Values.domain | quote }}]
+  rules:
+    - backendRefs: [{ name: {{ index $target 0 }}, port: {{ index $target 1 }} }]
+{{- end }}
+{{- end }}
