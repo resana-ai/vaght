@@ -1,0 +1,244 @@
+# Override these defaults with an environment-specific values file.
+# values.schema.json validates the merged values.
+
+environment: production
+team: vaght
+
+image:
+  registry: ghcr.io
+  repository: resana-ai/vaght
+  tag: "" # defaults to .Chart.AppVersion
+  digests: {}
+  requireDigests: false
+  pullPolicy: IfNotPresent
+
+host: vaght.resana.ai
+gateway: { name: public, namespace: envoy-gateway-system, sectionName: https }
+
+kafka:
+  bootstrap: kafka-bootstrap.kafka.svc:9092
+
+components:
+  # vaght-web: public booking pages (server rendered, light), the host dashboard and the ops area
+  # on the product host; the booking pages are cached by the internal CDN in front of the gateway.
+  web:
+    enabled: true
+    port: 3000
+    path: /
+    replicas: 3
+    env:
+      # Kubernetes sets HOSTNAME to the pod name, and Next's standalone server listens on it
+      HOSTNAME: "0.0.0.0"
+    resources: { requests: { cpu: 150m, memory: 192Mi }, limits: { memory: 384Mi } }
+    autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 16, targetCPU: 65 }
+    pdb: { minAvailable: 2 }
+    probes: { liveness: /api/healthz, readiness: /api/healthz }
+    ingressFrom: [gateway]
+    egressTo: [api, identity, otel]
+  api:
+    enabled: true
+    port: 8000
+    path: /api
+    rewritePrefix: / # FastAPI runs with root_path=/api
+    args: ["vaght_api"]
+    replicas: 3
+    resources: { requests: { cpu: 250m, memory: 256Mi }, limits: { memory: 512Mi } }
+    autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 20, targetCPU: 65 }
+    pdb: { minAvailable: 2 }
+    probes: { liveness: /livez, readiness: /readyz, startup: /livez }
+    metrics: true
+    ingressFrom: [gateway, web, core, monitoring] # Core's MCP gateway calls /mcp/ with an exchanged token
+    egressTo: [postgres, valkey, kafka, core, identity, otel]
+  # The transactional outbox -> Kafka as CloudEvents (vaght.*); replicas claim rows with SKIP LOCKED.
+  relay:
+    enabled: true
+    image: api
+    args: ["vaght_api.events.relay"]
+    replicas: 1
+    resources: { requests: { cpu: 50m, memory: 160Mi }, limits: { memory: 320Mi } }
+    terminationGracePeriodSeconds: 30
+    ingressFrom: []
+    egressTo: [postgres, kafka, core, identity, otel]
+  # Core events (core.*), idempotent through processed_events; KEDA follows the lag.
+  consumer:
+    enabled: true
+    image: api
+    args: ["vaght_api.events.consumer"]
+    replicas: 1
+    resources: { requests: { cpu: 100m, memory: 192Mi }, limits: { memory: 384Mi } }
+    keda:
+      {
+        enabled: true,
+        minReplicas: 1,
+        maxReplicas: 4,
+        topic: core.member,
+        consumerGroup: vaght-api,
+        lagThreshold: "100",
+      }
+    terminationGracePeriodSeconds: 30
+    ingressFrom: []
+    egressTo: [postgres, kafka, core, identity, otel]
+  # vaght-sync: busy time of connected calendars (every 5 or 30 minutes), the event write queue with
+  # backoff for 24 hours, conflict detection, cleanup. Scales with the number of connected calendars.
+  sync:
+    enabled: true
+    image: sync
+    port: 8000
+    args: ["vaght_sync"]
+    replicas: 2
+    resources: { requests: { cpu: 100m, memory: 192Mi }, limits: { memory: 384Mi } }
+    keda:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 8
+      cpu: 70
+    pdb: { minAvailable: 1 }
+    probes: { liveness: /livez, readiness: /livez }
+    metrics: true
+    env:
+      VAGHT_SYNC_PORT: "8000"
+    terminationGracePeriodSeconds: 60
+    ingressFrom: [monitoring]
+    egressTo: [postgres, valkey, core, identity, otel]
+
+# One CronJob per row of the "background jobs" table of the spec (python -m <module>, timeZone
+# Asia/Tehran, concurrencyPolicy Forbid); every job is idempotent. The reminder job runs every minute.
+cronJobs:
+  - { name: reminders, schedule: "* * * * *", args: ["vaght_api.jobs.reminders"] }
+  - { name: holds, schedule: "* * * * *", args: ["vaght_api.jobs.holds"] }
+  - { name: links, schedule: "*/5 * * * *", args: ["vaght_api.jobs.links"] }
+  - { name: attendance, schedule: "*/5 * * * *", args: ["vaght_api.jobs.attendance"] }
+  - { name: quota, schedule: "*/15 * * * *", args: ["vaght_api.jobs.quota"] }
+  - { name: digest, schedule: "* * * * *", args: ["vaght_api.jobs.digest"] }
+  - { name: fairness, schedule: "0 3 * * *", args: ["vaght_api.jobs.fairness"] }
+  - { name: retention, schedule: "0 4 * * *", args: ["vaght_api.jobs.retention"] }
+  - { name: usernames, schedule: "30 4 * * *", args: ["vaght_api.jobs.usernames"] }
+  - { name: nowruz, schedule: "0 6 * * *", args: ["vaght_api.jobs.nowruz"] }
+  - { name: holiday-due, schedule: "5 6 * * *", args: ["vaght_api.jobs.holiday_due"] }
+  - { name: closure-alerts, schedule: "0 7 * * *", args: ["vaght_api.jobs.closure_alerts"] }
+
+migrations:
+  enabled: true
+  component: api
+  args: ["vaght_api.migrate", "upgrade", "head"]
+
+jobResources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+
+smokeTest:
+  component: api
+
+# Non-secret settings shared by every component (values may use templates). Everything is read by
+# `VAGHT_*` (API, workers) and the web app's own names; docs/configuration.md lists them all.
+config:
+  VAGHT_ENV: '{{ .Values.environment | replace "production" "prod" }}'
+  VAGHT_ROOT_PATH: /api
+  VAGHT_PUBLIC_URL: "https://{{ .Values.host }}"
+  VAGHT_WEB_URL: "https://{{ .Values.host }}"
+  VAGHT_REDIS_URL: redis://valkey.valkey.svc:6379/26
+  VAGHT_KAFKA_BOOTSTRAP: "{{ .Values.kafka.bootstrap }}"
+  VAGHT_OIDC_ISSUER: https://core.resana.ai
+  VAGHT_OIDC_JWKS_URL: https://core.resana.ai/.well-known/jwks.json
+  VAGHT_PLATFORM_MODE: http
+  VAGHT_ZOOM_MANAGED_ENABLED: "false"
+  VAGHT_JITSI_BASE_URL: ""
+  VAGHT_GOOGLE_CALENDAR: "false"
+  VAGHT_PLATFORM_API_URL: http://core.core.svc:8080/platform/v1
+  VAGHT_PLATFORM_TOKEN_URL: http://core.core.svc:8080/oauth/token
+  VAGHT_PLATFORM_CLIENT_ID: vaght-api
+  VAGHT_OTEL_ENDPOINT: http://otel-collector.observability.svc:4318
+  VAGHT_MCP_ALLOWED_HOSTS: '["{{ .Values.host }}","{{ .Release.Name }}-api.{{ .Release.Namespace }}.svc:8000"]'
+  API_INTERNAL_URL: "http://{{ .Release.Name }}-api:8000"
+  APP_URL: "https://{{ .Values.host }}"
+  OIDC_ISSUER: https://core.resana.ai
+  OIDC_CLIENT_ID: vaght-web
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc:4318
+
+# Vault KV path read by External Secrets: VAGHT_SECRET_KEY, VAGHT_PLATFORM_CLIENT_SECRET (the
+# `vaght-api` client of Core), SESSION_SECRET, pg_username, pg_password.
+secrets:
+  store: vault
+  storeKind: ClusterSecretStore
+  path: products/vaght
+  refreshInterval: 1h
+  databaseUrlKey: VAGHT_DATABASE_URL
+
+postgres:
+  enabled: true
+  instances: 3
+  storage: 50Gi
+  database: vaght
+  owner: vaght
+  poolerInstances: 2
+  parameters: { max_connections: "200", shared_buffers: "1GB" }
+  backups: { enabled: true, objectStore: vaght-backups }
+
+networkPolicy:
+  enabled: true
+  monitoringNamespace: monitoring
+  # Named egress targets that components list in egressTo (components and "postgres" are built in).
+  targets:
+    kafka:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kafka } } }]
+      ports: [{ port: 9092, protocol: TCP }]
+    core:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: core } } }]
+      ports: [{ port: 8000, protocol: TCP }]
+    identity:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: identity } } }]
+      ports: [{ port: 8080, protocol: TCP }, { port: 443, protocol: TCP }]
+    valkey:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: valkey } } }]
+      ports: [{ port: 6379, protocol: TCP }]
+    otel:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: observability } } }]
+      ports: [{ port: 4317, protocol: TCP }, { port: 4318, protocol: TCP }]
+  jobEgressTo: [postgres, kafka, core, identity, otel, api]
+
+# Production canary for the API and both web apps (gitops turns this on per environment).
+rollouts:
+  enabled: false
+  components: [api, web]
+  prometheus: http://prometheus.monitoring.svc:9090
+
+# SLOs of the spec (§12), as code (Sloth). {{ .service }} is the component's service name.
+slos:
+  - component: api
+    name: availability
+    objective: 99.9
+    description: Vaght API answers without server errors
+    alert: VaghtApiAvailability
+    runbook: api-availability
+    errorQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}",http_response_status_code=~"5.."}[{{ "{{" }}.window{{ "}}" }}]))'
+    totalQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}"}[{{ "{{" }}.window{{ "}}" }}]))'
+  - component: api
+    name: latency
+    objective: 99
+    description: 99% of Vaght API requests finish within 500 ms
+    alert: VaghtApiLatency
+    runbook: api-latency
+    errorQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}"}[{{ "{{" }}.window{{ "}}" }}])) - sum(rate(http_server_request_duration_seconds_bucket{service="{{ .service }}",le="0.5"}[{{ "{{" }}.window{{ "}}" }}]))'
+    totalQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}"}[{{ "{{" }}.window{{ "}}" }}]))'
+  - component: api
+    name: slot-latency
+    objective: 95
+    description: 95% of free-time queries (days and slots of a host) finish within 300 ms
+    alert: VaghtSlotLatency
+    runbook: slot-latency
+    errorQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}",http_route=~"/v1/public/event-types/{event_type_id}/(days|slots)"}[{{ "{{" }}.window{{ "}}" }}])) - sum(rate(http_server_request_duration_seconds_bucket{service="{{ .service }}",http_route=~"/v1/public/event-types/{event_type_id}/(days|slots)",le="0.25"}[{{ "{{" }}.window{{ "}}" }}]))'
+    totalQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}",http_route=~"/v1/public/event-types/{event_type_id}/(days|slots)"}[{{ "{{" }}.window{{ "}}" }}]))'
+  - component: api
+    name: booking-latency
+    objective: 99
+    description: 99% of bookings (confirmation) finish within 3 s including the calendar re-check
+    alert: VaghtBookingLatency
+    runbook: booking-integrity
+    errorQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}",http_route="/v1/public/bookings",http_request_method="POST"}[{{ "{{" }}.window{{ "}}" }}])) - sum(rate(http_server_request_duration_seconds_bucket{service="{{ .service }}",http_route="/v1/public/bookings",http_request_method="POST",le="2.5"}[{{ "{{" }}.window{{ "}}" }}]))'
+    totalQuery: 'sum(rate(http_server_request_duration_seconds_count{service="{{ .service }}",http_route="/v1/public/bookings",http_request_method="POST"}[{{ "{{" }}.window{{ "}}" }}]))'
+  - component: sync
+    name: calendar-sync
+    objective: 99
+    description: Calendar busy refreshes and event writes succeed
+    alert: VaghtCalendarSync
+    runbook: calendar-sync
+    errorQuery: 'sum(rate(vaght_sync_polls_total{outcome!="ok"}[{{ "{{" }}.window{{ "}}" }}])) + sum(rate(vaght_sync_writes_total{outcome!="ok"}[{{ "{{" }}.window{{ "}}" }}]))'
+    totalQuery: 'sum(rate(vaght_sync_polls_total[{{ "{{" }}.window{{ "}}" }}])) + sum(rate(vaght_sync_writes_total[{{ "{{" }}.window{{ "}}" }}]))'
