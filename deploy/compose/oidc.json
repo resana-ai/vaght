@@ -1,0 +1,49 @@
+{
+  "interactiveLogin": true,
+  "httpServer": "NettyWrapper",
+  "tokenCallbacks": [
+    {
+      "issuerId": "resana",
+      "tokenExpiry": 3600,
+      "requestMappings": [
+        {
+          "requestParam": "client_id",
+          "match": "vaght-bot",
+          "claims": {
+            "sub": "vaght-bot",
+            "aud": ["vaght"],
+            "token_type": "service",
+            "scope": "vaght.public:bot"
+          }
+        },
+        {
+          "requestParam": "client_id",
+          "match": "vaght-e2e",
+          "claims": {
+            "sub": "hq",
+            "aud": ["vaght"],
+            "scope": "vaght.profile:read vaght.branches:read vaght.branches:write vaght.requisitions:read vaght.requisitions:write vaght.openings:read vaght.publications:write vaght.slots:read vaght.slots:write vaght.applications:read vaght.applications:write vaght.decisions:write vaght.offers:write vaght.hires:read vaght.referrals:write vaght.reports:read vaght.exports:read vaght.settings:read vaght.settings:write vaght.webhooks:write"
+          }
+        },
+        {
+          "requestParam": "grant_type",
+          "match": "client_credentials",
+          "claims": {
+            "sub": "${clientId}",
+            "aud": ["vaght"],
+            "token_type": "service",
+            "scope": "vaght.profile:read"
+          }
+        },
+        {
+          "requestParam": "client_id",
+          "match": "*",
+          "claims": {
+            "aud": ["vaght"],
+            "scope": "openid profile vaght.profile:read vaght.branches:read vaght.branches:write vaght.requisitions:read vaght.requisitions:write vaght.openings:read vaght.publications:write vaght.slots:read vaght.slots:write vaght.applications:read vaght.applications:write vaght.decisions:write vaght.offers:write vaght.hires:read vaght.referrals:write vaght.reports:read vaght.exports:read vaght.settings:read vaght.settings:write vaght.webhooks:write"
+          }
+        }
+      ]
+    }
+  ]
+}
