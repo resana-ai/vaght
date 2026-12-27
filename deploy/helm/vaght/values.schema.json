@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Resana product chart values",
+  "type": "object",
+  "required": ["image", "host", "gateway", "kafka", "components", "config", "secrets", "postgres", "networkPolicy"],
+  "properties": {
+    "environment": { "enum": ["preview", "staging", "production"] },
+    "team": { "type": "string" },
+    "image": {
+      "type": "object",
+      "required": ["registry", "repository"],
+      "properties": {
+        "registry": { "type": "string", "minLength": 1 },
+        "repository": { "type": "string", "pattern": "^[a-z0-9-]+/[a-z0-9-]+$" },
+        "tag": { "type": "string" },
+        "requireDigests": { "type": "boolean" },
+        "digests": {
+          "type": "object",
+          "propertyNames": { "enum": ["api", "web", "sync"] },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "minLength": 71,
+            "maxLength": 71
+          }
+        },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      },
+      "additionalProperties": false
+    },
+    "host": { "type": "string", "format": "hostname" },
+    "gateway": {
+      "type": "object",
+      "required": ["name", "namespace"],
+      "properties": {
+        "name": { "type": "string" },
+        "namespace": { "type": "string" },
+        "sectionName": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "kafka": {
+      "type": "object",
+      "required": ["bootstrap"],
+      "properties": { "bootstrap": { "type": "string" } }
+    },
+    "components": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": { "$ref": "#/$defs/component" }
+    },
+    "cronJobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "schedule", "args"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,40}$" },
+          "schedule": { "type": "string" },
+          "component": { "type": "string" },
+          "args": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "suspend": { "type": "boolean" },
+          "backoffLimit": { "type": "integer", "minimum": 0 },
+          "activeDeadlineSeconds": { "type": "integer", "minimum": 60 },
+          "resources": { "$ref": "#/$defs/resources" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "migrations": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "component": { "type": "string" },
+        "args": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "jobResources": { "$ref": "#/$defs/resources" },
+    "smokeTest": { "type": "object", "properties": { "component": { "type": "string" } } },
+    "config": {
+      "type": "object",
+      "additionalProperties": { "type": ["string", "number", "boolean"] }
+    },
+    "secrets": {
+      "type": "object",
+      "required": ["store", "path"],
+      "properties": {
+        "store": { "type": "string" },
+        "storeKind": { "enum": ["ClusterSecretStore", "SecretStore"] },
+        "path": { "type": "string" },
+        "refreshInterval": { "type": "string" },
+        "databaseUrlKey": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "postgres": {
+      "type": "object",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "instances": { "type": "integer", "minimum": 1 },
+        "image": { "type": "string" },
+        "storage": { "type": "string" },
+        "database": { "type": "string" },
+        "owner": { "type": "string" },
+        "poolerInstances": { "type": "integer", "minimum": 1 },
+        "parameters": { "type": "object", "additionalProperties": { "type": "string" } },
+        "backups": {
+          "type": "object",
+          "properties": { "enabled": { "type": "boolean" }, "objectStore": { "type": "string" } }
+        }
+      },
+      "additionalProperties": false
+    },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "monitoringNamespace": { "type": "string" },
+        "targets": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["to", "ports"],
+            "properties": { "to": { "type": "array" }, "ports": { "type": "array" } }
+          }
+        },
+        "jobEgressTo": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "rollouts": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "components": { "type": "array", "items": { "type": "string" } },
+        "prometheus": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "slos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["component", "name", "objective", "description", "alert", "runbook", "errorQuery", "totalQuery"],
+        "properties": {
+          "component": { "type": "string" },
+          "name": { "type": "string" },
+          "objective": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+          "description": { "type": "string" },
+          "alert": { "type": "string" },
+          "runbook": { "type": "string" },
+          "errorQuery": { "type": "string" },
+          "totalQuery": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "resources": {
+      "type": "object",
+      "required": ["requests", "limits"],
+      "properties": {
+        "requests": { "type": "object", "required": ["cpu", "memory"] },
+        "limits": { "type": "object", "required": ["memory"] }
+      }
+    },
+    "component": {
+      "type": "object",
+      "required": ["enabled", "resources"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": {
+          "type": "string",
+          "description": "image name under image.repository; defaults to the component name"
+        },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "path": { "type": "string", "pattern": "^/" },
+        "paths": { "type": "array", "items": { "type": "string", "pattern": "^/" } },
+        "host": { "type": "string" },
+        "rewritePrefix": { "type": "string" },
+        "timeout": { "type": "string" },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "env": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] } },
+        "replicas": { "type": "integer", "minimum": 0 },
+        "resources": { "$ref": "#/$defs/resources" },
+        "autoscaling": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "minReplicas": { "type": "integer", "minimum": 1 },
+            "maxReplicas": { "type": "integer", "minimum": 1 },
+            "targetCPU": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
+        },
+        "keda": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "topic": { "type": "string" },
+            "consumerGroup": { "type": "string" },
+            "lagThreshold": { "type": "string" },
+            "minReplicas": { "type": "integer", "minimum": 0 },
+            "maxReplicas": { "type": "integer", "minimum": 1 },
+            "cpu": { "type": "integer" },
+            "cron": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["start", "end", "replicas"],
+                "properties": {
+                  "start": { "type": "string" },
+                  "end": { "type": "string" },
+                  "replicas": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "pdb": { "type": "object", "properties": { "minAvailable": { "type": ["integer", "string"] } } },
+        "probes": {
+          "type": "object",
+          "required": ["liveness", "readiness"],
+          "properties": {
+            "liveness": { "type": "string" },
+            "readiness": { "type": "string" },
+            "startup": { "type": "string" }
+          }
+        },
+        "metrics": { "type": "boolean" },
+        "metricsPath": { "type": "string" },
+        "ingressFrom": { "type": "array", "items": { "type": "string" } },
+        "egressTo": { "type": "array", "items": { "type": "string" } },
+        "runtimeClassName": { "type": "string" },
+        "nodeSelector": { "type": "object" },
+        "tolerations": { "type": "array" },
+        "terminationGracePeriodSeconds": { "type": "integer" },
+        "tmpSize": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  }
+}
