@@ -1,0 +1,7 @@
+{{ .Chart.Name }} {{ .Chart.AppVersion }} is installed in namespace {{ .Release.Namespace }}.
+
+  https://{{ .Values.host }}          web
+  https://{{ .Values.host }}/api/docs API reference
+  https://{{ .Values.host }}/api/mcp  MCP server (published by Core's gateway as {{ .Chart.Name }}.<tool>)
+
+Run `helm test {{ .Release.Name }} -n {{ .Release.Namespace }}` to smoke-test every component.
