@@ -1,0 +1,5 @@
+{
+  "chart": "resana-service",
+  "version": "3.0.0",
+  "source": "https://github.com/resana-ai/helm-charts"
+}
