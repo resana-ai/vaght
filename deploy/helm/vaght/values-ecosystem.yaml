@@ -1,0 +1,52 @@
+# Vaght on the Resana Hire Stack. The platform chart (ecosystem/helm/resana-hire) runs in the
+# `resana-hire` namespace; this overlay points Vaght at its Core, Redpanda, Valkey and MinIO.
+#
+#   helm upgrade --install vaght deploy/helm/vaght -n vaght --create-namespace \
+#     -f deploy/helm/vaght/values-ecosystem.yaml
+#
+# Secrets still come from External Secrets (secrets.path): the Vault entry holds the vaght
+# service client's secret in the platform Core (VAGHT_PLATFORM_CLIENT_SECRET) and the web
+# client's (OIDC_CLIENT_SECRET). Local clusters (kind/up.sh) use http and *.resana.localhost;
+# set host and the URLs below to https for a real environment.
+environment: staging
+host: vaght.resana.localhost
+
+kafka:
+  bootstrap: redpanda.resana-hire.svc:9092
+
+config:
+  VAGHT_PUBLIC_URL: "http://{{ .Values.host }}"
+  VAGHT_WEB_URL: "http://{{ .Values.host }}"
+  VAGHT_REDIS_URL: redis://valkey.resana-hire.svc:6379/26
+  VAGHT_OIDC_ISSUER: http://core.resana.localhost
+  VAGHT_OIDC_JWKS_URL: http://core.resana-hire.svc:8080/.well-known/jwks.json
+  VAGHT_PLATFORM_MODE: http
+  VAGHT_PLATFORM_API_URL: http://core.resana-hire.svc:8080/platform/v1
+  VAGHT_PLATFORM_TOKEN_URL: http://core.resana-hire.svc:8080/oauth/token
+  VAGHT_CORE_REGISTER: "false" # Core v2 loads deploy/resana/product.yaml itself
+  VAGHT_GATEWAY_BASE_URL: "http://{{ .Release.Name }}-api.{{ .Release.Namespace }}.svc:8000"
+  VAGHT_OTEL_ENDPOINT: ""
+  APP_URL: "http://{{ .Values.host }}"
+  OIDC_ISSUER: http://core.resana.localhost
+  OIDC_CLIENT_ID: vaght-web
+  OTEL_EXPORTER_OTLP_ENDPOINT: ""
+
+networkPolicy:
+  targets:
+    kafka:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: resana-hire } } }]
+      ports: [{ port: 9092, protocol: TCP }]
+    core:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: resana-hire } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+    identity: # the public issuer, through the ingress controller (CoreDNS rewrite on kind)
+      to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: resana-hire } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+      ports: [{ port: 8080, protocol: TCP }, { port: 80, protocol: TCP }, { port: 443, protocol: TCP }]
+    valkey:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: resana-hire } } }]
+      ports: [{ port: 6379, protocol: TCP }]
+    s3:
+      to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: resana-hire } } }]
+      ports: [{ port: 9000, protocol: TCP }]
