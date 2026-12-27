@@ -1,0 +1,12 @@
+apiVersion: v2
+name: resana-service
+description: Library chart shared by every Resana product chart — workloads, security, probes, labels and policies in one place.
+type: library
+version: 3.0.0
+home: https://github.com/resana-ai/helm-charts
+icon: https://raw.githubusercontent.com/resana-ai/resana/main/brand/png/resana-icon-512.png
+maintainers:
+  - name: Resana platform team
+    url: https://github.com/resana-ai
+annotations:
+  licenses: Apache-2.0
