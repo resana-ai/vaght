@@ -1,0 +1,6 @@
+dependencies:
+- name: resana-service
+  repository: file://../resana-service
+  version: 3.0.0
+digest: sha256:d76cacb48ed053186e1635764bf62428ecc7e02cc68e594d4ebf5aeb309b8758
+generated: "2026-10-22T07:06:09.724064075Z"
