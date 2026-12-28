@@ -1,0 +1,133 @@
+# `make dev`: the whole product on a laptop with a real Resana Core v2 (vendored in platform/core),
+# its dependencies and the product's own services. Docker Hub images come through ${MIRROR} (a Harbor
+# proxy inside Iran). Host ports: web 3500, API 9500, Core 8080, Mailpit 8025, Postgres 55432.
+# Sign in as the person you create at http://localhost:8080/signup (the code arrives in Mailpit).
+name: vaght
+
+include:
+  - path: platform/core/deploy/compose/core.yaml
+    env_file: [.env.dev]
+
+x-python: &python
+  build:
+    context: .
+    dockerfile: deploy/docker/python.Dockerfile
+    args: { APP: api, MIRROR: "${MIRROR:-docker.io}" }
+  image: vaght/api:dev
+  env_file: [.env.dev]
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    valkey: { condition: service_healthy }
+    redpanda: { condition: service_healthy }
+    core: { condition: service_healthy }
+
+services:
+  migrate:
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: api, MIRROR: "${MIRROR:-docker.io}" }
+    image: vaght/api:dev
+    env_file: [.env.dev]
+    command: ["vaght_api.migrate", "upgrade", "head"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *python
+    command: ["vaght_api"]
+    environment: # CI's contract fuzzing switches the rate limits off (refused in staging and prod)
+      VAGHT_RATE_LIMITS: ${VAGHT_RATE_LIMITS:-true}
+    ports: ["${API_PORT:-9500}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      retries: 30
+    develop:
+      watch:
+        - { action: rebuild, path: apps/api/src }
+        - { action: rebuild, path: packages/py-common/src }
+
+  relay: # the outbox -> Kafka (CloudEvents); audit entries -> Core
+    <<: *python
+    command: ["vaght_api.events.relay"]
+
+  consumer: # Core events from Kafka
+    <<: *python
+    command: ["vaght_api.events.consumer"]
+
+  scheduler: # reminders, holds, links, attendance, digests, retention (every job of jobs/)
+    <<: *python
+    command: ["vaght_api.jobs.scheduler"]
+
+  sync: # busy time of connected calendars, event writes and conflicts
+    <<: *python
+    build:
+      context: .
+      dockerfile: deploy/docker/python.Dockerfile
+      args: { APP: sync, MIRROR: "${MIRROR:-docker.io}" }
+    image: vaght/sync:dev
+    command: ["vaght_sync"]
+
+  web: # public booking pages, the host dashboard, the ops area
+    build:
+      context: .
+      dockerfile: deploy/docker/next.Dockerfile
+      args: { APP: web, MIRROR: "${MIRROR:-docker.io}" }
+    image: vaght/web:dev
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      ENVIRONMENT: development
+      APP_URL: http://localhost:${WEB_PORT:-3500}
+      OIDC_ISSUER: http://core:8080
+      OIDC_PUBLIC_ISSUER: ${CORE_PUBLIC_URL:-http://localhost:8080}
+      OIDC_CLIENT_ID: vaght-web
+      SESSION_SECRET: dev-only-session-secret-dev-only-session
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
+    ports: ["${WEB_PORT:-3500}:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/healthz"]
+      interval: 5s
+      retries: 30
+    depends_on:
+      api: { condition: service_healthy }
+      core: { condition: service_healthy }
+
+  postgres:
+    image: ${MIRROR:-docker.io}/library/postgres:18-alpine
+    environment: { POSTGRES_PASSWORD: postgres }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U vaght -d vaght"], interval: 3s, retries: 30 }
+    ports: ["${PG_PORT:-55432}:5432"]
+    volumes:
+      - pg:/var/lib/postgresql
+      - ./deploy/compose/postgres-init.sql:/docker-entrypoint-initdb.d/10-vaght.sql:ro
+      - ./platform/core/deploy/docker/postgres-init-core.sql:/docker-entrypoint-initdb.d/20-core.sql:ro
+
+  valkey:
+    image: ${MIRROR:-docker.io}/valkey/valkey:9-alpine
+    healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 3s, retries: 30 }
+
+  redpanda:
+    image: ${MIRROR:-docker.io}/redpandadata/redpanda:v26.2.2
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --overprovisioned
+      - --kafka-addr=internal://0.0.0.0:9092
+      - --advertise-kafka-addr=internal://redpanda:9092
+    healthcheck: { test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"], interval: 5s, retries: 30 }
+
+  minio:
+    image: ${MIRROR:-docker.io}/minio/minio:latest
+    command: ["server", "/data"]
+    environment: { MINIO_ROOT_USER: minioadmin, MINIO_ROOT_PASSWORD: minioadmin }
+    healthcheck: { test: ["CMD", "mc", "ready", "local"], interval: 5s, retries: 30 }
+
+  mailpit: # Core's mail, and its SMS in dev (a mail to <digits>@sms.localhost)
+    image: ${MIRROR:-docker.io}/axllent/mailpit:v1.31
+    ports: ["${MAILPIT_PORT:-8025}:8025"]
+
+volumes:
+  pg: {}
