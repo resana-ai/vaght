@@ -1,0 +1,11 @@
+# Mounts Vaght's own manifest into every Core process (Core loads each file of
+# CORE_PRODUCT_MANIFESTS at start-up). `make dev` passes it after compose.yaml.
+x-manifest: &manifest
+  volumes: ["./deploy/resana:/etc/resana/products:ro"]
+
+services:
+  core: *manifest
+  core-worker: *manifest
+  core-scheduler: *manifest
+  core-agents: *manifest
+  core-migrate: *manifest
