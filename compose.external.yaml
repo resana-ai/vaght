@@ -1,0 +1,125 @@
+# External Resana Core and data services. Use this file alone. See docs/external-core.md.
+name: resana-vaght
+
+x-api: &api
+  build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: api } }
+  restart: unless-stopped
+  env_file:
+    - path: "${VAGHT_EXTRA_ENV_FILE:-./.env.production.local}"
+      required: false
+  environment: &api-env
+    VAGHT_ENV: "prod"
+    VAGHT_PORT: "8000"
+    VAGHT_PLATFORM_MODE: "http"
+    VAGHT_PUBLIC_URL: "${VAGHT_WEB_URL:?required}"
+    VAGHT_OIDC_ISSUER: "${CORE_PUBLIC_URL:?required}"
+    VAGHT_OIDC_JWKS_URL: "${CORE_INTERNAL_URL:?required}/.well-known/jwks.json"
+    VAGHT_PLATFORM_API_URL: "${CORE_INTERNAL_URL:?required}/platform/v1"
+    VAGHT_PLATFORM_TOKEN_URL: "${CORE_INTERNAL_URL:?required}/oauth/token"
+    VAGHT_PLATFORM_CLIENT_ID: "vaght-api"
+    VAGHT_PLATFORM_CLIENT_SECRET: "${VAGHT_PLATFORM_CLIENT_SECRET:?required}"
+    VAGHT_DATABASE_URL: "${VAGHT_DATABASE_URL:?required}"
+    VAGHT_REDIS_URL: "${VAGHT_REDIS_URL:?required}"
+    VAGHT_KAFKA_BOOTSTRAP: "${KAFKA_BOOTSTRAP:?required}"
+    VAGHT_SECRET_KEY: "${VAGHT_SECRET_KEY:?required}"
+    VAGHT_WEB_URL: "${VAGHT_WEB_URL:?required}"
+    VAGHT_ZOOM_MANAGED_ENABLED: "${VAGHT_ZOOM_MANAGED_ENABLED:-false}"
+    VAGHT_JITSI_BASE_URL: "${VAGHT_JITSI_BASE_URL:-}"
+    VAGHT_GOOGLE_CALENDAR: "${VAGHT_GOOGLE_CALENDAR:-false}"
+    VAGHT_SOHBAT_ENABLED: "${VAGHT_SOHBAT_ENABLED:-false}"
+    VAGHT_SOHBAT_URL: "${VAGHT_SOHBAT_URL:-http://sohbat-api:8000}"
+  depends_on:
+    vaght-migrate: { condition: service_completed_successfully }
+
+services:
+  vaght-migrate:
+    networks:
+      products:
+        aliases: [vaght-migrate]
+    build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: api } }
+    command: ["vaght_api.migrate", "upgrade", "head"]
+    restart: "no"
+    environment:
+      <<: *api-env
+      VAGHT_DATABASE_URL: "${VAGHT_MIGRATION_DATABASE_URL:?required}"
+
+  vaght-api:
+    networks:
+      products:
+        aliases: [vaght-api]
+    <<: *api
+    command: ["vaght_api"]
+    expose: ["8000"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz',timeout=4)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  vaght-relay:
+    networks:
+      products:
+        aliases: [vaght-relay]
+    <<: *api
+    command: ["vaght_api.events.relay"]
+
+  vaght-consumer:
+    networks:
+      products:
+        aliases: [vaght-consumer]
+    <<: *api
+    command: ["vaght_api.events.consumer"]
+
+  vaght-scheduler:
+    networks:
+      products:
+        aliases: [vaght-scheduler]
+    <<: *api
+    command: ["vaght_api.jobs.scheduler"]
+
+  vaght-sync:
+    networks:
+      products:
+        aliases: [vaght-sync]
+    <<: *api
+    build: { context: ., dockerfile: deploy/docker/python.Dockerfile, args: { APP: sync } }
+    command: ["vaght_sync"]
+    depends_on:
+      vaght-api: { condition: service_healthy }
+
+  vaght-web:
+    networks:
+      products:
+        aliases: [vaght-web]
+    build: { context: ., dockerfile: deploy/docker/next.Dockerfile, args: { APP: web } }
+    restart: unless-stopped
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "4", "-O", "/dev/null", "http://127.0.0.1:3000/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+    depends_on:
+      vaght-api: { condition: service_healthy }
+    environment:
+      HOSTNAME: "0.0.0.0"
+      API_INTERNAL_URL: "http://vaght-api:8000"
+      APP_URL: "${VAGHT_WEB_URL:?required}"
+      RESANA_RENEWAL_REDIS_URL: "${RESANA_RENEWAL_REDIS_URL:-}"
+      RESANA_RENEWAL_SECRET: "${VAGHT_RENEWAL_SECRET:-}"
+      OIDC_ISSUER: "${CORE_INTERNAL_URL:?required}"
+      OIDC_PUBLIC_ISSUER: "${CORE_PUBLIC_URL:?required}"
+      OIDC_CLIENT_ID: "vaght-web"
+      SESSION_SECRET: "${VAGHT_WEB_SESSION_SECRET:?required}"
+      RESANA_COPILOT_URL: "${CORE_PUBLIC_URL:?required}/copilot"
+
+networks:
+  products:
+    name: resana-production
+    external: true
