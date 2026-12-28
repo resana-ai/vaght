@@ -1,0 +1,336 @@
+# Vaght in the Resana registry (Resana Core v2: docs/contract.md "Product manifests").
+# Core loads this file from CORE_PRODUCT_MANIFESTS and derives the OIDC clients, scopes, event
+# routing, MCP gateway entry, tool classes, plans and quotas from it. ${VAR:-default} is filled
+# from Core's environment. This repository is authoritative; Core's copy is a symlink or a byte copy
+# (scripts/sync_manifests.py --check ../vaght-temp).
+id: vaght
+name: { en: Vaght, fa: وقت }
+summary:
+  en: Booking pages and meeting scheduling with a Jalali calendar — free times, one-time links for candidates, round-robin and panels, reminders.
+  fa: صفحه‌ی رزرو وقت و زمان‌بندی جلسه با تقویم جلالی — زمان‌های آزاد، لینک یک‌بارمصرف برای کاندید، round-robin و پنل، یادآوری.
+public_url: ${VAGHT_WEB_URL:-http://localhost:3500}
+api_url: ${VAGHT_API_URL:-http://api:8000}
+mcp:
+  url: ${VAGHT_API_URL:-http://api:8000}/mcp/
+  audience: vaght
+oidc_clients:
+  # "Sign in with Resana" of the web app (a BFF with PKCE). The core scopes are what a person does
+  # in Resana around Vaght with this client's token; core.admin only for staff who name it.
+  - client_id: vaght-web
+    name: Vaght web
+    type: public
+    redirect_uris:
+      - ${VAGHT_WEB_URL:-http://localhost:3500}/api/auth/callback
+      - http://localhost:3500/api/auth/callback
+    post_logout_redirect_uris:
+      - ${VAGHT_WEB_URL:-http://localhost:3500}
+      - http://localhost:3500
+    scopes:
+      [
+        openid,
+        profile,
+        email,
+        offline_access,
+        "vaght.*",
+        core.me:write,
+        core.orgs:write,
+        core.connections:write,
+        core.notifications:read,
+        core.approvals:write,
+        core.admin,
+        core.ai:use,
+        core.agents:write,
+      ]
+  # The core scopes cover every Platform API route Vaght's API calls and nothing more
+  # (apps/api/tests/unit/test_core_scopes.py checks both against Core's route table).
+  - client_id: vaght-api
+    name: Vaght API
+    grant_types: [client_credentials]
+    scopes:
+      [
+        platform,
+        "vaght.*",
+        sohbat.bookings:write,
+        core.people:read,
+        core.orgs:read,
+        core.authz:read,
+        core.otp:write,
+        core.dsr:write,
+        core.billing:read,
+        core.notifications:write,
+        core.messages:write,
+        core.files:write,
+        core.approvals:write,
+        core.connectors:use,
+        core.products:read,
+        core.audit:write,
+      ]
+roles: [owner, admin, recruiter, hiring_manager, interviewer, viewer, employee]
+scopes:
+  - {
+      name: vaght.availability:read,
+      agent: true,
+      description: { en: See free times of booking pages, fa: دیدن زمان‌های آزاد صفحه‌های رزرو },
+    }
+  - {
+      name: vaght.event_types:read,
+      agent: true,
+      description: { en: See event types and your page, fa: دیدن نوع جلسه‌ها و صفحه‌ی خودت },
+    }
+  - {
+      name: vaght.event_types:write,
+      agent: true,
+      outside: false,
+      description: { en: Manage your page and event types, fa: مدیریت صفحه و نوع جلسه‌ها },
+    }
+  - { name: vaght.schedules:read, agent: true, outside: false, description: { en: See working hours and settings, fa: دیدن ساعات کاری و تنظیمات } }
+  - {
+      name: vaght.schedules:write,
+      agent: true,
+      outside: false,
+      description: { en: Manage working hours and settings, fa: مدیریت ساعات کاری و تنظیمات },
+    }
+  - {
+      name: vaght.calendars:write,
+      description: { en: Connect calendars and private feeds, fa: اتصال تقویم‌ها و فید خصوصی },
+    }
+  - { name: vaght.bookings:read, agent: true, description: { en: See bookings, fa: دیدن رزروها } }
+  - name: vaght.agenda:read
+    accepts_from: [pazira]
+    description:
+      en: Read the time and status of a linked onboarding meeting
+      fa: خواندن زمان و وضعیت جلسهٔ متصل به برنامهٔ ورود
+  - {
+      name: vaght.bookings:write,
+      agent: true,
+      description: { en: "Book, move and cancel meetings", fa: رزرو، جابه‌جایی و لغو جلسه },
+    }
+  - {
+      name: vaght.links:write,
+      agent: true,
+      description: { en: Make one-time links and hold times, fa: ساخت لینک یک‌بارمصرف و نگه‌داشتن زمان },
+    }
+  - {
+      name: vaght.teams:write,
+      description: { en: "Manage pools, team settings and closures", fa: مدیریت استخرها، تنظیمات تیم و تعطیلی‌ها },
+    }
+  - { name: vaght.reports:read, description: { en: See reports and export bookings, fa: دیدن گزارش‌ها و خروجی رزروها } }
+  - {
+      name: vaght.ops:write,
+      staff_only: true,
+      description:
+        {
+          en: "Operate Vaght: holidays, sudden closures, abuse (Resana staff only)",
+          fa: "عملیات وقت: تعطیلات، تعطیلی ناگهانی، تخلف (فقط کارکنان رسانا)",
+        },
+    }
+events:
+  publishes:
+    - vaght.booking.created
+    - vaght.booking.rescheduled
+    - vaght.booking.cancelled
+    - vaght.booking.completed
+    - vaght.booking.no_show
+    - vaght.scheduling_link.expired
+  consumes:
+    - core.dsr.requested
+    - core.user.deleted
+    - core.member.removed
+    - core.org.closed
+    - core.product.installed
+    - core.product.uninstalled
+    - core.entitlement.changed
+    - core.consent.revoked
+    - core.connection.revoked
+    - core.connection.failed
+    - core.calendar.changed
+    - core.message.failed
+    - core.approval.decided
+# MCP tools at mcp.url, published by the gateway as vaght.<tool>. outward tools never act on their
+# own: Core asks the person (or applies their autonomy cap) before it calls them (spec §6).
+tools:
+  find_availability: read
+  list_bookings: read
+  list_event_types: read
+  create_scheduling_link: write
+  create_booking: outward
+  reschedule_booking: outward
+  cancel_booking: outward
+  get_booking: read
+  list_team_bookings: read
+  get_schedule_overview: read
+  add_booking_for_guest: outward
+  reschedule_hosted_booking: outward
+  cancel_hosted_booking: outward
+  ask_guest_to_reschedule: outward
+  reassign_booking: outward
+  approve_booking: outward
+  reject_booking: outward
+  mark_no_show: outward
+  undo_no_show: write
+  mark_attended: write
+  get_closure_impact: read
+  move_meetings_of_closure: outward
+  list_scheduling_links: read
+  get_scheduling_link: read
+  send_scheduling_link: outward
+  revoke_scheduling_link: outward
+  hold_time: write
+  extend_held_time: write
+  release_held_time: write
+  get_booking_page: read
+  create_booking_page: outward
+  update_booking_page: outward
+  change_page_address: critical
+  list_my_event_types: read
+  get_event_type: read
+  list_event_type_templates: read
+  create_event_type: write
+  update_event_type: outward
+  publish_event_type: outward
+  hide_event_type: outward
+  archive_event_type: outward
+  duplicate_event_type: write
+  list_embeds: read
+  create_embed: outward
+  update_embed: outward
+  list_working_hours: read
+  create_working_hours: write
+  update_working_hours: write
+  delete_working_hours: critical
+  set_day_hours: write
+  clear_day_hours: write
+  explain_unavailable_time: read
+  find_common_time: read
+  get_meeting_settings: read
+  update_meeting_settings: write
+  list_notices: read
+  resolve_notice: write
+  list_calendars: read
+  connect_calendar: critical
+  update_calendar: write
+  disconnect_calendar: critical
+  check_calendar: read
+  sync_calendar: write
+  list_members: read
+  list_pools: read
+  get_pool: read
+  create_pool: write
+  update_pool: write
+  delete_pool: critical
+  add_pool_member: outward
+  update_pool_member: outward
+  remove_pool_member: outward
+  get_pool_fairness: read
+  get_team_settings: read
+  update_team_settings: critical
+  list_company_closures: read
+  add_company_closure: outward
+  remove_company_closure: outward
+  get_meeting_report: read
+  get_team_report: read
+  get_reminder_report: read
+  export_meetings: critical
+  search_records: read
+agents: []
+# Quotas (spec §3 "سهمیه‌ها و محدودیت‌ها", §12 pricing). A count a plan sets to null has no cap and
+# GET /entitlements writes it as unlimited_limit (-1); flags are 0 or 1. `unit: sms` lets Core meter
+# the reminder SMS that go through POST /messages (Vaght must not post usage for them as well).
+unlimited_limit: -1
+limits:
+  event_types: { en: Active event types, fa: نوع جلسه‌ی فعال, kind: count }
+  calendars: { en: Connected calendars, fa: تقویم متصل, kind: count }
+  schedules: { en: Working-hours schedules, fa: برنامه‌ی کاری, kind: count }
+  sms_monthly: { en: Reminder SMS per month, fa: پیامک یادآوری در ماه, kind: count, unit: sms }
+  pools: { en: Interviewer pools, fa: استخر مصاحبه‌گر, kind: count }
+  embeds: { en: Embeds, fa: جاسازی, kind: count }
+  webhooks: { en: Webhook endpoints, fa: endpoint وب‌هوک, kind: count }
+  round_robin: { en: Round robin and panels, fa: round-robin و پنل, kind: flag }
+  links: { en: One-time links and holds, fa: لینک یک‌بارمصرف و hold, kind: flag }
+  api: { en: API with personal tokens, fa: API با توکن شخصی, kind: flag }
+  reports_full: { en: Full reports and exports, fa: گزارش و خروجی کامل, kind: flag }
+  embed_unbranded: { en: Embeds without the Vaght badge, fa: جاسازی بدون نشان وقت, kind: flag }
+  mcp_host: { en: Host-side assistant tools, fa: ابزارهای ایجنت سمت میزبان, kind: flag }
+plans:
+  - id: vaght-free
+    name_en: Free
+    name_fa: رایگان
+    description_en: One active event type, unlimited bookings, one calendar, reminders by e-mail.
+    description_fa: یک نوع جلسه‌ی فعال، رزرو نامحدود، یک تقویم، یادآوری با ایمیل.
+    price_month_irr: 0
+    default: true
+    limits:
+      {
+        event_types: 1,
+        calendars: 1,
+        schedules: 1,
+        sms_monthly: 0,
+        pools: 0,
+        embeds: 1,
+        webhooks: 0,
+        round_robin: 0,
+        links: 0,
+        api: 0,
+        reports_full: 0,
+        embed_unbranded: 0,
+        mcp_host: 0,
+      }
+  - id: vaght-pro
+    name_en: Pro
+    name_fa: پرو
+    description_en: Unlimited event types and schedules, 50 reminder SMS a month, no badge.
+    description_fa: نوع جلسه و برنامه‌ی نامحدود، ۵۰ پیامک یادآوری در ماه، بدون نشان.
+    price_month_irr: 1290000
+    price_year_irr: 12900000
+    limits:
+      {
+        event_types: null,
+        calendars: 10,
+        schedules: null,
+        sms_monthly: 50,
+        pools: 0,
+        embeds: null,
+        webhooks: 2,
+        round_robin: 0,
+        links: 0,
+        api: 1,
+        reports_full: 1,
+        embed_unbranded: 1,
+        mcp_host: 1,
+      }
+  - id: vaght-team
+    name_en: Team
+    name_fa: تیم
+    description_en: Per member and month. Round robin, panels, holds, one-time links, MCP, 200 SMS for the team.
+    description_fa: برای هر عضو در ماه. round-robin، پنل، hold، لینک یک‌بارمصرف، MCP، ۲۰۰ پیامک برای تیم.
+    price_month_irr: 2490000
+    limits:
+      {
+        event_types: null,
+        calendars: 10,
+        schedules: null,
+        sms_monthly: 200,
+        pools: 50,
+        embeds: null,
+        webhooks: 10,
+        round_robin: 1,
+        links: 1,
+        api: 1,
+        reports_full: 1,
+        embed_unbranded: 1,
+        mcp_host: 1,
+      }
+# In-app notices to people (POST /notifications with template vaght.<name>): ids only.
+notifications:
+  booking_conflict:
+    title: { fa: جلسه‌ی بیرونی روی یک رزرو افتاد, en: An outside meeting overlaps a booking }
+    link: "${VAGHT_WEB_URL:-http://localhost:3500}/app/bookings/{{ booking_id }}"
+  calendar_down:
+    title: { fa: همگام‌سازی تقویم قطع شد, en: Calendar sync stopped }
+    link: "${VAGHT_WEB_URL:-http://localhost:3500}/app/calendars"
+  sudden_closure:
+    title: { fa: تعطیلی ناگهانی رزروهای شما را تحت تأثیر گذاشت, en: A sudden closure affects your bookings }
+    link: "${VAGHT_WEB_URL:-http://localhost:3500}/app/bookings"
+  attendance_ask:
+    title: { fa: "مهمان آمد؟", en: "Did the guest come?" }
+    link: "${VAGHT_WEB_URL:-http://localhost:3500}/app/bookings/{{ booking_id }}"
