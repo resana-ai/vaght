@@ -1,0 +1,40 @@
+{{- /* The transactional outbox and the audit entries for Core. The measures come from the API's /metrics. */ -}}
+{{- $ns := .Release.Namespace }}
+{{- $runbook := "https://github.com/resana-ai/vaght/blob/main/docs/runbooks/event-relay.md" }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "resana-service.fullname" . }}-outbox
+  labels:
+    {{- include "resana-service.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: vaght.outbox
+      rules:
+        - alert: VaghtDeletionEntryRefused
+          expr: max(vaght_audit_entries_refused{namespace="{{ $ns }}",kind="deletion"}) > 0
+          labels: { severity: page }
+          annotations:
+            summary: Core refused an entry about the deletion of a person's data, so its record is incomplete
+            runbook: {{ $runbook }}
+        - alert: VaghtAuditEntryRefused
+          expr: max(vaght_audit_entries_refused{namespace="{{ $ns }}",kind="entry"}) > 0
+          for: 5m
+          labels: { severity: ticket }
+          annotations:
+            summary: Core refused an audit entry for good; it is set aside and needs a person
+            runbook: {{ $runbook }}
+        - alert: VaghtOutboxWaiting
+          expr: max(vaght_outbox_oldest_waiting_seconds{namespace="{{ $ns }}"}) > 300
+          for: 5m
+          labels: { severity: page }
+          annotations:
+            summary: Events or audit entries wait more than five minutes, so Core and the other products fall behind
+            runbook: {{ $runbook }}
+        - alert: VaghtOutboxMeasureMissing
+          expr: absent(vaght_outbox_oldest_waiting_seconds{namespace="{{ $ns }}"})
+          for: 15m
+          labels: { severity: ticket }
+          annotations:
+            summary: The outbox is not measured, so the other alerts of this group stay silent
+            runbook: {{ $runbook }}
