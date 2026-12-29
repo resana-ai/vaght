@@ -1,0 +1,262 @@
+name: ci
+on:
+  pull_request:
+  merge_group:
+  push:
+    tags: ["v*.*.*"]
+    branches: [main, "resana/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FORCE_COLOR: "1"
+  UV_LOCKED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  pr-title:
+    name: pr title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
+    steps:
+      - uses: amannn/action-semantic-pull-request@48f256284bd46cdaab1048c3721360e808335d50 # v6.1.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          scopes: |
+            api
+            sync
+            web
+            ui
+            chart
+            deps
+            docs
+            ci
+          requireScope: false
+
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@18d369b23da25a81e9458561248e1aafff6a70fa # v10.3.1
+        with:
+          enable-cache: true
+      - run: uv sync --locked --all-packages
+      - name: Lint and types
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run mypy apps/api/src apps/sync/src packages scripts
+      - name: Generated docs and event contracts are current
+        run: |
+          uv run python scripts/config_table.py --check
+          uv run python -m vaght_api.events.catalog /tmp/events && diff -ru contracts/events /tmp/events --exclude=consumed
+          cd platform/core && uv run --frozen python -m resana_core.tools.check_event_contracts ../../contracts/events --manifest ../../deploy/resana/product.yaml
+          cd ../.. && bash platform/check-core.sh
+      - name: Unit, PostgreSQL integration and schema contract tests with aggregate coverage
+        run: uv run pytest --cov --cov-report=xml --cov-report=term --cov-fail-under=85
+      - name: OpenAPI is committed and has no breaking change
+        run: |
+          uv run python -m vaght_api.export_openapi > /tmp/openapi.json
+          diff -u apps/api/openapi.json /tmp/openapi.json || { echo "::error::apps/api/openapi.json is stale — run make openapi"; exit 1; }
+          curl -fsSL https://raw.githubusercontent.com/oasdiff/oasdiff/main/install.sh | sh -s -- -b .bin v1.34.1
+          if gh release download --repo "${{ github.repository }}" --pattern openapi.json --dir /tmp/base 2>/dev/null; then
+            .bin/oasdiff breaking /tmp/base/openapi.json apps/api/openapi.json --fail-on ERR
+          else
+            echo "No published release yet: nothing to compare with."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-coverage
+          path: coverage.xml
+
+  web:
+    name: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Design system is the pinned @resana/ui release
+        run: node packages/ui/scripts/vendor-hash.mjs --check
+      - run: pnpm format:check
+      - run: pnpm -r lint
+      - run: pnpm -r typecheck
+      - run: pnpm -r test
+      - run: pnpm -r build
+
+  e2e:
+    needs: [api, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@18d369b23da25a81e9458561248e1aafff6a70fa # v10.3.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start the whole product (Core v2 vendored, Postgres, Redpanda, the product)
+        run: |
+          cp .env.dev.example .env.dev
+          docker compose -f compose.yaml -f compose.core.yaml up --build --detach --wait
+        env:
+          # the fuzzer below sends thousands of requests as one person and one address: with the rate
+          # limits on, they would be answered 429 instead of reaching the API
+          VAGHT_RATE_LIMITS: "false"
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: "End-to-end + accessibility (axe): booking pages, the dashboard, the manage link"
+        run: pnpm --filter web e2e --project=desktop-fa --project=mobile-fa --project=desktop-en
+        env:
+          BASE_URL: http://localhost:3500
+          E2E_CORE: http://localhost:8080
+      - name: "Lighthouse budgets (performance and accessibility ≥ 0.95)"
+        run: pnpm --filter web exec lhci autorun
+      - name: Live run against the stack
+        run: uv run python scripts/live_check.py
+      # Last: thousands of generated writes rewrite the data the tests above use. Public routes take no
+      # token, so they are fuzzed signed out.
+      - name: Contract fuzzing (Schemathesis), the public routes signed out
+        run: |
+          uvx schemathesis==4.32.0 run http://localhost:9500/openapi.json --include-path-regex '^/v1/public/' \
+            --checks not_a_server_error,status_code_conformance,content_type_conformance,response_headers_conformance,response_schema_conformance \
+            --max-examples 50
+      - if: failure()
+        run: docker compose -f compose.yaml -f compose.core.yaml logs --no-color > compose.log
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            apps/web/playwright-report
+            compose.log
+
+  images:
+    needs: [api, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { component: api, dockerfile: deploy/docker/python.Dockerfile, budget_mb: 200 }
+          - { component: sync, dockerfile: deploy/docker/python.Dockerfile, budget_mb: 200 }
+          - { component: web, dockerfile: deploy/docker/next.Dockerfile, budget_mb: 180 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: ${{ matrix.dockerfile }}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          build-args: APP=${{ matrix.component }}
+          load: true
+          tags: ci/${{ matrix.component }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+      - name: Image size budget (compressed)
+        run: |
+          size=$(docker save "ci/${{ matrix.component }}:${{ github.sha }}" | gzip -1 | wc -c)
+          echo "compressed size: $((size / 1048576)) MB (budget ${{ matrix.budget_mb }} MB)" >> "$GITHUB_STEP_SUMMARY"
+          test "$size" -lt $(( ${{ matrix.budget_mb }} * 1048576 ))
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ci/${{ matrix.component }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  chart:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+      - run: helm dependency build deploy/helm/vaght
+      - run: helm lint deploy/helm/vaght --strict
+      - name: Validate rendered manifests against Kubernetes 1.37 and CRD schemas
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz
+          for flags in "" "--set rollouts.enabled=true"; do
+            helm template vaght deploy/helm/vaght --namespace vaght $flags | ./kubeconform -strict -summary \
+              -kubernetes-version 1.37.0 \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          done
+      - name: IaC scan (Dockerfiles and chart)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: deploy
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+
+  release-preview:
+    name: Check the image inventory and render the release chart
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+      - name: Check English READMEs, reviewed illustrations, badges and links
+        run: python .github/scripts/check_readmes.py . --reviewed .github/readme-images.json --front-page
+      - run: python -m pip install PyYAML==6.0.3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
+        with:
+          version: v3.19.2
+      - name: Verify Bake targets, packaged workloads and release assets without publishing
+        run: |
+          python .github/scripts/release.py preview --out "$RUNNER_TEMP/preview"
+          cd "$RUNNER_TEMP/preview"
+          sha256sum --check checksums.sha256
+
+  publish:
+    name: Release verified build
+    needs: [api, web, e2e, images, chart, release-preview]
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main')
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+      pull-requests: write
+    uses: ./.github/workflows/release.yml
+    secrets:
+      GITOPS_APP_KEY: ${{ secrets.GITOPS_APP_KEY }}
