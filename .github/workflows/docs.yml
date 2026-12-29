@@ -1,0 +1,97 @@
+name: docs
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "README*.md"
+      - "DEVELOPMENT.md"
+      - "apps/*/e2e/*demo.spec.ts"
+      - "apps/*/src/*/settings.py"
+      - "apps/*/src/lib/env.ts"
+      - "scripts/config_table.py"
+      - "scripts/coverage_badge.py"
+      - "Makefile"
+      - ".github/workflows/docs.yml"
+      - ".env.example"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@18d369b23da25a81e9458561248e1aafff6a70fa # v10.3.1
+      - run: uv sync --locked --all-packages
+      - run: sudo apt-get update && sudo apt-get install --yes graphviz
+      - run: make diagrams
+      - name: Configuration tables match the current settings
+        run: uv run python scripts/config_table.py --check
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --no-progress --exclude-path docs/media README.md DEVELOPMENT.md "docs/**/*.md"
+          fail: true
+
+  media:
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@18d369b23da25a81e9458561248e1aafff6a70fa # v10.3.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install --yes graphviz
+      - run: make diagrams
+      - name: Capture anonymous English screens on loopback
+        run: make media
+      - name: Coverage badge from the combined Python suites
+        run: |
+          uv sync --locked --all-packages
+          uv run pytest -q --cov --cov-report=xml --cov-fail-under=85
+          uv run python scripts/coverage_badge.py coverage.xml > docs/media/coverage.json
+      - name: Check out the review base separately from the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: review
+          persist-credentials: false
+      - name: Copy only generated media into the review branch
+        run: |
+          git diff --exit-code HEAD -- 'README*.md' docs/images/
+          for file in docs/media/public-en/web.png docs/media/public-en/guide.png docs/media/coverage.json docs/media/architecture.png docs/media/deployment.png; do
+            test -s "$file"
+            install -Dm644 "$file" "review/$file"
+          done
+      - uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          path: review
+          branch: docs/media-${{ github.run_id }}
+          title: "docs: refresh public English screenshots and generated media"
+          add-paths: |
+            docs/media/public-en/web.png
+            docs/media/public-en/guide.png
+            docs/media/coverage.json
+            docs/media/architecture.png
+            docs/media/deployment.png
