@@ -1,0 +1,43 @@
+name: promote
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to promote to production (healthy on staging, helm test and k6 smoke green)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    runs-on: ubuntu-24.04
+    environment: production # two approvals + 10-minute wait timer
+    steps:
+      - name: The version is a published release
+        run: gh release view "v${{ inputs.version }}" --repo "${{ github.repository }}" > /dev/null
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ vars.GITOPS_APP_ID }}
+          private-key: ${{ secrets.GITOPS_APP_KEY }}
+          owner: resana-ai
+          repositories: gitops
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: resana-ai/gitops
+          token: ${{ steps.app.outputs.token }}
+      - name: Staging runs this version
+        run: test "$(yq '.chartVersion' envs/staging/products/vaght.yaml)" = "${{ inputs.version }}"
+      - uses: mikefarah/yq@504fc38780cc46be8444ea1b72fb55919fc0bfb0 # v4.54.1
+        with:
+          cmd: yq -i '.chartVersion = "${{ inputs.version }}"' envs/production/products/vaght.yaml
+      - uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          token: ${{ steps.app.outputs.token }}
+          branch: deploy/vaght-production-${{ inputs.version }}
+          title: "deploy(vaght): production → ${{ inputs.version }}"
+          body: "Promoted by @${{ github.actor }} after staging verification. Argo Rollouts canary with SLO analysis."
