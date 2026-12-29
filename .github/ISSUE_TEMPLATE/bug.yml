@@ -1,0 +1,42 @@
+name: "Bug · گزارش خطا"
+description: Something does not work as documented · چیزی طبق انتظار کار نمی‌کند
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please never paste personal data, tokens or production screenshots with real names.
+        لطفاً داده‌ی شخصی، توکن یا تصویر با نام‌های واقعی نگذارید.
+  - type: textarea
+    id: what
+    attributes:
+      label: "What happened? · چه اتفاقی افتاد؟"
+      description: "Include the problem `trace_id` if the API returned an error · اگر خطای API بود، trace_id را بنویسید"
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce · مراحل بازتولید"
+      placeholder: "1. …\n2. …"
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected behaviour · رفتار مورد انتظار"
+    validations: { required: true }
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Area · بخش"
+      options: [web, api, mcp, events, chart / deploy, docs]
+    validations: { required: true }
+  - type: dropdown
+    id: env
+    attributes:
+      label: "Environment · محیط"
+      options: [production, staging, preview, local]
+  - type: input
+    id: version
+    attributes:
+      label: "Version · نسخه"
+      placeholder: "e.g. 1.4.0"
