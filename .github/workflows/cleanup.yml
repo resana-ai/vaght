@@ -1,0 +1,24 @@
+name: cleanup
+on:
+  schedule:
+    - cron: "41 2 * * 6" # Saturdays (the first day of the Iranian week)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ghcr:
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - name: Delete untagged image versions older than 30 days
+        uses: dataaxiom/ghcr-cleanup-action@d52806a0dc70b430571a37da1fde39733ffd640f # v1.2.2
+        with:
+          packages: ${{ github.event.repository.name }}/api,${{ github.event.repository.name }}/sync,${{ github.event.repository.name }}/web
+          delete-untagged: true
+          older-than: 30 days
+          delete-tags: pr-*
+          dry-run: false
+          token: ${{ secrets.GITHUB_TOKEN }}
