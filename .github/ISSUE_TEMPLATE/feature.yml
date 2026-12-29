@@ -1,0 +1,29 @@
+name: "Feature · قابلیت تازه"
+description: Propose a change to the product · پیشنهاد تغییر در محصول
+labels: [enhancement, triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Problem · مسئله"
+      description: "Who needs this and what is hard today? · چه کسی به آن نیاز دارد و امروز چه چیزی سخت است؟"
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Proposal · پیشنهاد"
+    validations: { required: true }
+  - type: textarea
+    id: doc
+    attributes:
+      label: "Product doc section · بخش سند محصول"
+      description: "Link the section of the product doc this belongs to, or say it is new · بخش مربوط در سند محصول"
+  - type: checkboxes
+    id: impact
+    attributes:
+      label: "Touches · اثر روی"
+      options:
+        - label: "Personal data or privacy · داده‌ی شخصی یا حریم خصوصی"
+        - label: "AI behaviour or prompts · رفتار هوش مصنوعی یا promptها"
+        - label: "Public API, MCP or events · API عمومی، MCP یا رویدادها"
+        - label: "Billing or quotas · صورتحساب یا سهمیه‌ها"
