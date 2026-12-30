@@ -54,8 +54,14 @@ test("the resource map renders all three devices and opens localized references"
     const sections = ["handbook", "workflows", "api"];
     for (const id of sections) {
       const href = "/reference/index.html?lang=" + lang + "&section=" + id;
-      await expect(map.locator('ol a[href="' + href + '"]')).toBeVisible();
-      await expect(map.locator('[data-part="' + id + '"]')).toBeVisible();
+      const item = map.locator('ol a[href="' + href + '"]');
+      const pin = map.locator('.iso-pin[data-pin="' + id + '"]');
+      await expect(item).toBeVisible();
+      await expect(pin).toBeVisible();
+      await expect(pin).toHaveAttribute("href", href);
+      await expect(item).toHaveAccessibleName((await pin.getAttribute("aria-label")) ?? "");
+      // A device is drawn as several solid faces with the same logical part id.
+      await expect(map.locator('g.iso-piece[data-part="' + id + '"]:visible').first()).toBeVisible();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const capture = docs ? "guide-map" : "landing-map";
