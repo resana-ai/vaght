@@ -10,6 +10,50 @@ const DISCOVERY = {
 
 const privatePage = "/app/event-types/qa-private?tab=hours#availability";
 
+it("signs in at the public Core address and exchanges the code at its service address", async () => {
+  vi.stubEnv("OIDC_PUBLIC_ISSUER", "http://localhost:8080");
+  const transport = vi.fn(async (url: string | URL, init?: RequestInit) => {
+    if (String(url).endsWith("/.well-known/openid-configuration"))
+      return Response.json({
+        authorization_endpoint: "http://localhost:8080/oauth/authorize",
+        token_endpoint: "http://localhost:8080/oauth/token",
+      });
+    if (init?.method === "POST" && String(url) === "http://core.test/oauth/token")
+      return Response.json({ access_token: "qa.e30.local", expires_in: 900 });
+    return new Response(null, { status: 503 });
+  });
+  vi.stubGlobal("fetch", transport);
+  const { GET: login } = await import("@/app/api/auth/login/route");
+  const { GET: callback } = await import("@/app/api/auth/callback/route");
+  const { OIDC_COOKIE, SESSION_COOKIE } = await import("@/lib/constants");
+  const response = await login(new NextRequest(SITE + "/api/auth/login?returnTo=/en/app"));
+  const provider = new URL(response.headers.get("location") ?? "");
+  expect(provider.origin).toBe("http://localhost:8080");
+  const back = new URL("/api/auth/callback", SITE);
+  back.searchParams.set("state", provider.searchParams.get("state") ?? "");
+  back.searchParams.set("code", "qa");
+  const done = await callback(
+    new NextRequest(back, { headers: { cookie: `${OIDC_COOKIE}=${response.cookies.get(OIDC_COOKIE)?.value}` } }),
+  );
+  expect(done.headers.get("location")).toBe(SITE + "/en/app");
+  expect(done.cookies.get(SESSION_COOKIE)?.httpOnly).toBe(true);
+  expect(transport.mock.calls.filter(([, init]) => init?.method === "POST").map(([url]) => url)).toEqual([
+    "http://core.test/oauth/token",
+  ]);
+});
+
+it.each([
+  ["https://identity.test", "https://other.test/oauth/token"],
+  ["https://identity.test", "https://identity.test:444/oauth/token"],
+  ["https://identity.test", "https://identity.test/other/token"],
+  [undefined, "https://identity.test/oauth/token"],
+])("keeps independent token endpoints intact for %s with %s", async (issuer, endpoint) => {
+  vi.stubEnv("OIDC_PUBLIC_ISSUER", issuer);
+  vi.stubGlobal("fetch", async () => Response.json({ ...DISCOVERY, token_endpoint: endpoint }));
+  const { discover } = await import("@/lib/oidc");
+  expect((await discover()).token_endpoint).toBe(endpoint);
+});
+
 it.each([
   [`/en${privatePage}`, "en"],
   [privatePage, "fa"],

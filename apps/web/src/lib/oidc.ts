@@ -25,6 +25,24 @@ export async function readTokens(response: Response) {
 
 let discovery: Promise<Discovery> | undefined;
 
+/** Core advertises its public issuer even when discovery used its service address.
+ * Only the server exchanges codes and renewals. Leave independent endpoints alone. */
+function tokenUrl(endpoint: string): string {
+  const { OIDC_ISSUER, OIDC_PUBLIC_ISSUER } = env();
+  if (!OIDC_PUBLIC_ISSUER) return endpoint;
+  const advertised = new URL(endpoint);
+  const external = new URL(OIDC_PUBLIC_ISSUER);
+  if (
+    advertised.origin !== external.origin ||
+    advertised.pathname !== external.pathname.replace(/\/$/, "") + "/oauth/token"
+  )
+    return endpoint;
+  const service = new URL(OIDC_ISSUER);
+  service.pathname = service.pathname.replace(/\/$/, "") + "/oauth/token";
+  service.search = advertised.search;
+  return service.href;
+}
+
 export function discover(): Promise<Discovery> {
   discovery ??= fetch(`${env().OIDC_ISSUER}/.well-known/openid-configuration`, {
     cache: "no-store",
@@ -32,7 +50,8 @@ export function discover(): Promise<Discovery> {
   })
     .then(async (response) => {
       if (!response.ok) throw new Error(`OIDC discovery failed: ${response.status}`);
-      return endpoints.parse(await response.json());
+      const metadata = endpoints.parse(await response.json());
+      return { ...metadata, token_endpoint: tokenUrl(metadata.token_endpoint) };
     })
     .catch((error: unknown) => {
       discovery = undefined; // a failed answer is not kept: the next person asks Core again

@@ -87,6 +87,23 @@ it("sends somebody without a sign-in to Core, not in a circle", async () => {
   expect(exchanges()).toBe(0);
 });
 
+it("renews through the configured service when Core advertises its public address", async () => {
+  vi.stubEnv("OIDC_PUBLIC_ISSUER", "https://accounts.test/resana/");
+  core.mockResolvedValueOnce(
+    Response.json({
+      authorization_endpoint: "https://accounts.test/resana/oauth/authorize",
+      token_endpoint: "https://accounts.test/resana/oauth/token?version=1",
+    }),
+  );
+  const jar = new Map([[REFRESH_COOKIE, { value: "rt0", path: "/api/auth" }]]);
+  const { seen } = await browse(jar, PAGE);
+  expect(seen).toEqual([PAGE, "/api/auth/refresh", PAGE]);
+  expect(jar.get(SESSION_COOKIE)?.value).toBe("at1");
+  expect(core.mock.calls.filter(([, init]) => init?.method === "POST").map(([url]) => url)).toEqual([
+    "http://core.test/oauth/token?version=1",
+  ]);
+});
+
 it("stops at a readable page when a page keeps refusing every new session", async () => {
   const jar = new Map([[REFRESH_COOKIE, { value: "rt0", path: "/api/auth" }]]);
   const { seen, url } = await browse(jar, PAGE, true);
