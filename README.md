@@ -1,14 +1,24 @@
-<p align="center"><img src="apps/web/public/reference/mark.svg" alt="Vaght" width="80" height="80"></p>
+<p align="center"><img src="apps/web/public/reference/mark.svg" alt="Vaght" width="64" height="64"></p>
 
 <h1 align="center">Vaght</h1>
 
-<p align="center"><strong>Turn availability into an interview both people can keep.</strong></p>
+<p align="center"><strong>Book an interview that works in both time zones</strong></p>
+
+Vaght lets candidates choose an interview time from the hours your team can actually offer. Set buffers and notice periods, share a booking link and keep the meeting details together when someone needs to reschedule.
 
 <p align="center">
-<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="10 feature guides" height="28"></a>
-<a href="docs/guide/en/interfaces.md"><img src="docs/guide/badges/interfaces.svg" alt="123 API operations" height="28"></a>
-<a href="docs/guide/en/agents.md"><img src="docs/guide/badges/agents.svg" alt="2 guided workflows" height="28"></a>
-<a href="docs/guide/en/deployment.md"><img src="docs/guide/badges/kubernetes.svg" alt="5 Kubernetes workloads" height="28"></a>
+<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="10 Guides" height="28"></a>
+<a href="docs/guide/en/interfaces.md#http-operations"><img src="docs/guide/badges/interfaces.svg" alt="123 API" height="28"></a>
+<a href="docs/guide/en/agents.md#registered-workflows"><img src="docs/guide/badges/agents.svg" alt="2 Workflows" height="28"></a>
+<a href="docs/guide/en/interfaces.md#mcp-tools"><img src="docs/guide/badges/tools.svg" alt="83 MCP tools" height="28"></a>
+<a href="docs/guide/en/deployment.md#deploy-kubernetes"><img src="docs/guide/badges/kubernetes.svg" alt="5 Workloads" height="28"></a>
+</p>
+
+<p align="center">
+<a href="DEVELOPMENT.md"><img src="docs/guide/badges/python.svg" alt="Python" height="28"></a>
+<a href="docs/guide/en/interfaces.md"><img src="docs/guide/badges/fastapi.svg" alt="FastAPI" height="28"></a>
+<a href="docs/architecture/system.json"><img src="docs/guide/badges/postgres.svg" alt="PostgreSQL" height="28"></a>
+<a href="docs/guide/en/index.md"><img src="docs/guide/badges/web.svg" alt="Next.js" height="28"></a>
 </p>
 
 <p align="center">
@@ -24,15 +34,23 @@
 </a>
 </p>
 
-Booking pages and meeting scheduling with a Jalali calendar — free times, one-time links for candidates, round-robin and panels, reminders.
+**1** [Set working hours](docs/guide/en/features.md#topic-availability) · **2** [Set booking rules](docs/guide/en/features.md#topic-event-types) · **3** [Manage a reservation](docs/guide/en/features.md#topic-guest-changes)
 
-[View a static illustration](docs/images/journey.png) · [Open the animated workflow](docs/images/journey.gif)
+### Inside Vaght
+
+Turn availability into an interview both people can keep. Booking pages and meeting scheduling with a Jalali calendar — free times, one-time links for candidates, round-robin and panels, reminders.
+
+[![Vaght home in dark mode](docs/images/resana-dark.png)](docs/guide/en/index.md)
 
 ## Start with a real task
 
 ### Book an interview across time zones
 
 Set a 30-minute portfolio review with a ten-minute buffer. Check the time zone as a guest, reserve one slot and verify that rescheduling releases the original time.
+
+![Vaght workspace in English](docs/images/workspace.png)
+
+### Follow the workflow
 
 <p align="center"><img src="docs/guide/figures/guide-availability.svg" alt="Set working hours" width="624"></p>
 
@@ -42,14 +60,25 @@ Set a 30-minute portfolio review with a ten-minute buffer. Check the time zone a
 | 2 | [Set booking rules](docs/guide/en/features.md#topic-event-types) | Check the duration, notice period and meeting location from the guest’s perspective. |
 | 3 | [Manage a reservation](docs/guide/en/features.md#topic-guest-changes) | Reopen the reservation after a change and confirm its time and status. |
 
-![Vaght workspace in English](docs/images/workspace.png)
+**[Set weekly working hours in the host’s time zone.](docs/guide/en/features.md)**
+
+![Set weekly working hours in the host’s time zone.](docs/images/workflow.png)
 
 > [!TIP]
 > **The organizer and guest see the same instant.** Open the booking from the guest’s time zone. Check the organizer’s calendar after a reschedule. If the meeting link is missing, verify the calendar connection before inviting the attendee again.
 
 The web client requests approval access at sign-in. If that permission is declined, follow the link to Core for the decision. Calendar availability and video meeting creation require their own connections.
 
+**[Preview available 45-minute portfolio reviews in London.](docs/guide/en/features.md)**
+
+![Preview available 45-minute portfolio reviews in London.](docs/images/detail.png)
+
 ## AI agents and human review
+
+<p>
+<a href="docs/guide/en/agents.md"><img src="docs/guide/badges/copilot.svg" alt="AI assistant" height="28"></a>
+<a href="docs/guide/en/agents.md#access-and-effects"><img src="docs/guide/badges/permissions.svg" alt="Permissions" height="28"></a>
+</p>
 
 Open Copilot in the relevant account. Try this request against a record you can inspect.
 
@@ -119,6 +148,10 @@ Use the [interface inventory](docs/guide/en/interfaces.md) to identify the opera
 
 ## Install with Docker
 
+<p>
+<a href="docs/guide/en/deployment.md#deploy-docker"><img src="docs/guide/badges/docker.svg" alt="Docker Compose" height="28"></a>
+</p>
+
 Run these commands in a checkout of this repository with Docker, Compose v2 and Make available. The Make target prepares .env.dev and combines compose.yaml with compose.core.yaml. Leave the bundled Core port available. Use two separate browser profiles for the host and a guest. Connect an external calendar only for an authorized account.
 
 ```bash
@@ -137,6 +170,10 @@ docker compose -f compose.yaml -f compose.core.yaml logs --tail=60 web api sync 
 [Deployment guide](docs/guide/en/deployment.md) · [First workflow](docs/guide/en/features.md) · [Developer setup](DEVELOPMENT.md)
 
 ## Kubernetes and Helm
+
+<p>
+<a href="docs/guide/en/deployment.md#deploy-kubernetes"><img src="docs/guide/badges/helm.svg" alt="Helm" height="28"></a>
+</p>
 
 <p align="center"><img src="docs/guide/figures/kubernetes.svg" alt="Vaght Helm chart and 5 workloads" width="624"></p>
 
@@ -173,6 +210,10 @@ Track pending calendar synchronization separately from saved bookings. Inspect t
 
 ## Ansible release checks
 
+<p>
+<a href="docs/guide/en/deployment.md#deploy-ansible"><img src="docs/guide/badges/ansible.svg" alt="Ansible" height="28"></a>
+</p>
+
 Use [the release playbook](deploy/ansible/release.yml) from the product checkout. The initial check leaves the cluster unchanged. Prepare an absolute, private values file for your target environment.
 
 ```bash
@@ -187,6 +228,13 @@ ansible-playbook -i localhost, deploy/ansible/release.yml --check
 [Review values, rollout and recovery](docs/guide/en/deployment.md) before enabling an install. Choose a single owner for a release. Check the existing state before switching tools.
 
 ## OpenTofu, Terraform and GitOps
+
+<p>
+<a href="docs/guide/en/deployment.md#deploy-infrastructure"><img src="docs/guide/badges/tofu.svg" alt="OpenTofu" height="28"></a>
+<a href="deploy/cloud/preview/main.tf"><img src="docs/guide/badges/terraform.svg" alt="Terraform" height="28"></a>
+<a href="docs/guide/en/deployment.md#deploy-vagrant"><img src="docs/guide/badges/vagrant.svg" alt="Vagrant" height="28"></a>
+<a href="docs/guide/en/deployment.md#deploy-flux"><img src="docs/guide/badges/flux.svg" alt="Flux GitOps" height="28"></a>
+</p>
 
 <p align="center"><img src="docs/guide/figures/infrastructure.svg" alt="OpenTofu, Helm and Terraform" width="624"></p>
 
@@ -208,13 +256,16 @@ The sample chart renders **54 Kubernetes objects** without test hooks. Open the 
 
 ### Verify a release from GitHub and GHCR
 
+<p>
+<a href="docs/releases.md"><img src="docs/guide/badges/ghcr.svg" alt="GHCR" height="28"></a>
+<a href=".github/workflows/release.yml"><img src="docs/guide/badges/signatures.svg" alt="Signatures" height="28"></a>
+</p>
+
 Before rolling out Vaght, match the signed container images to the Helm chart and Git commit. The [release guide](docs/releases.md) lists the image paths, checksums and verification commands.
 
 [Follow the release, VM and GitOps instructions](docs/guide/en/deployment.md) · [Explore the interactive guide](docs/explore.html#infrastructure)
 
 ## Explore the guides
-
-[![Vaght home in dark mode](docs/images/resana-dark.png)](docs/guide/en/index.md)
 
 [![Vaght interactive manual in dark mode](docs/images/manual-dark.png)](docs/explore.html)
 
