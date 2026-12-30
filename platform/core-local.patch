@@ -274,3 +274,89 @@ diff --git a/platform/core/README.md b/platform/core/README.md
  ```
  
  | Field | Meaning |
+diff --git a/platform/core/src/resana_core/registry.py b/platform/core/src/resana_core/registry.py
+--- a/platform/core/src/resana_core/registry.py
++++ b/platform/core/src/resana_core/registry.py
+@@ -59,6 +59,8 @@
+     description: Localized | None = None
+     staff_only: bool = False
+     agent: bool = False
++    # An internal agent may use a scope that outside applications cannot request.
++    outside: bool = True
+     # Products whose service clients may get this scope with client_credentials, in a token whose
+     # audience is this product (cross-product calls, e.g. Fori -> kadr.transfers:write). The
+     # calling client must also list the scope in its own manifest `scopes`.
+@@ -471,6 +473,7 @@
+             "description_fa": s.description.fa if s.description else s.name,
+             "description_en": s.description.en if s.description else s.name,
+             "staff_only": "true" if s.staff_only else "false",
++            "outside": "true" if s.outside else "false",
+             "accepts_from": list(s.accepts_from),
+         }
+         for s in manifest.scope_specs()
+@@ -584,6 +587,12 @@
+     return any(scope == p or fnmatch.fnmatchcase(scope, p) for p in patterns)
+ 
+ 
++def outside_scopes(product: Product) -> list[str]:
++    """Return the subset of agent scopes available for third-party consent."""
++    internal = {str(s["name"]) for s in product.scopes if s.get("outside") == "false"}
++    return [s for s in product.agent_scopes or [] if s not in internal]
++
++
+ @dataclass(slots=True)
+ class ProductEntry:
+     id: str
+diff --git a/platform/core/src/resana_core/services/oauth.py b/platform/core/src/resana_core/services/oauth.py
+--- a/platform/core/src/resana_core/services/oauth.py
++++ b/platform/core/src/resana_core/services/oauth.py
+@@ -26,7 +26,7 @@
+     RefreshToken,
+     User,
+ )
+-from resana_core.registry import scope_allowed
++from resana_core.registry import outside_scopes, scope_allowed
+ from resana_core.runtime import Runtime
+ from resana_core.services.accounts import avatar_color
+ from resana_core.settings import ClientConfig
+@@ -215,7 +215,7 @@
+     scopes of Core's MCP tools."""
+     out: set[str] = set(core_scopes.AGENT)
+     for product in (await session.scalars(select(Product))).all():
+-        out.update(product.agent_scopes)
++        out.update(outside_scopes(product))
+     return out
+ 
+ 
+diff --git a/platform/core/tests/integration/test_platform_products.py b/platform/core/tests/integration/test_platform_products.py
+--- a/platform/core/tests/integration/test_platform_products.py
++++ b/platform/core/tests/integration/test_platform_products.py
+@@ -476,3 +476,28 @@
+         headers=await service(core, "moaref-api", org),
+     )
+     assert read.json()["roles"] == ["moaref_program_admin"]
++
++
++@pytest.mark.anyio
++async def test_host_manifest_keeps_internal_agent_scopes_private(core: Core) -> None:
++    import asyncio
++    from pathlib import Path
++
++    from resana_core import registry
++    from resana_core.services import oauth
++
++    path = Path(__file__).parents[4] / "deploy/resana/product.yaml"
++    manifest = await asyncio.to_thread(registry.load_file, path, {})
++    internal = {s.name for s in manifest.scope_specs() if s.agent and not s.outside}
++    shared = {s.name for s in manifest.scope_specs() if s.agent and s.outside}
++    assert internal
++    assert shared
++    async with core.rt.sessionmaker() as session:
++        product = await registry.apply(session, manifest, core.rt.settings, source="file")
++        await session.flush()
++        await session.refresh(product)
++        assert set(product.agent_scopes) == internal | shared
++        assert set(registry.outside_scopes(product)) == shared
++        consent = await oauth.agent_scopes(session)
++        assert shared <= consent
++        assert internal.isdisjoint(consent)

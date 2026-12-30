@@ -476,3 +476,28 @@ async def test_moaref_product_roles_and_applications(core: Core) -> None:
         headers=await service(core, "moaref-api", org),
     )
     assert read.json()["roles"] == ["moaref_program_admin"]
+
+
+@pytest.mark.anyio
+async def test_host_manifest_keeps_internal_agent_scopes_private(core: Core) -> None:
+    import asyncio
+    from pathlib import Path
+
+    from resana_core import registry
+    from resana_core.services import oauth
+
+    path = Path(__file__).parents[4] / "deploy/resana/product.yaml"
+    manifest = await asyncio.to_thread(registry.load_file, path, {})
+    internal = {s.name for s in manifest.scope_specs() if s.agent and not s.outside}
+    shared = {s.name for s in manifest.scope_specs() if s.agent and s.outside}
+    assert internal
+    assert shared
+    async with core.rt.sessionmaker() as session:
+        product = await registry.apply(session, manifest, core.rt.settings, source="file")
+        await session.flush()
+        await session.refresh(product)
+        assert set(product.agent_scopes) == internal | shared
+        assert set(registry.outside_scopes(product)) == shared
+        consent = await oauth.agent_scopes(session)
+        assert shared <= consent
+        assert internal.isdisjoint(consent)

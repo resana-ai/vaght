@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "commit": "037ffbf561960b0b25032c6d03eeacf1725f3438",
   "source": "https://github.com/dwin-gharibi/kadr-temp",
-  "sha256": "19c96d8df9088a2ada1ea8a4683061025a01595c77a0b925f5c38f5d6ff35c04",
+  "sha256": "c15e24580b6be2e90def5b70d0289fca86f425de3b4bea0f54ea9bf7d355675c",
   "files": 421,
   "upstream": {
     "sha256": "83de13783fe2dbbf5b5cf308a96e9028fd37776a387badcf1867fbe8e587c742",
@@ -11,7 +11,7 @@
   },
   "local_patch": {
     "path": "platform/core-local.patch",
-    "sha256": "45499ffc7bdfb28df1049d22830770ee813168929528c89f7190ee284df43f66",
-    "purpose": "Telemetry, queue offsets, deferred account lookup and tool input validation, plus English README"
+    "sha256": "4d58e115cfb0c69332cbb655417392919edefe190e91a4a0f052467d1369b8bf",
+    "purpose": "Telemetry, queue offsets, deferred account lookup and tool input validation, plus English README and internal scope metadata for third-party consent"
   }
 }

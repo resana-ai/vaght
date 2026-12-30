@@ -26,7 +26,7 @@ from resana_core.models import (
     RefreshToken,
     User,
 )
-from resana_core.registry import scope_allowed
+from resana_core.registry import outside_scopes, scope_allowed
 from resana_core.runtime import Runtime
 from resana_core.services.accounts import avatar_color
 from resana_core.settings import ClientConfig
@@ -215,7 +215,7 @@ async def agent_scopes(session: AsyncSession) -> set[str]:
     scopes of Core's MCP tools."""
     out: set[str] = set(core_scopes.AGENT)
     for product in (await session.scalars(select(Product))).all():
-        out.update(product.agent_scopes)
+        out.update(outside_scopes(product))
     return out
 
 

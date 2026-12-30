@@ -59,6 +59,8 @@ class ScopeSpec(BaseModel):
     description: Localized | None = None
     staff_only: bool = False
     agent: bool = False
+    # An internal agent may use a scope that outside applications cannot request.
+    outside: bool = True
     # Products whose service clients may get this scope with client_credentials, in a token whose
     # audience is this product (cross-product calls, e.g. Fori -> kadr.transfers:write). The
     # calling client must also list the scope in its own manifest `scopes`.
@@ -471,6 +473,7 @@ async def apply(
             "description_fa": s.description.fa if s.description else s.name,
             "description_en": s.description.en if s.description else s.name,
             "staff_only": "true" if s.staff_only else "false",
+            "outside": "true" if s.outside else "false",
             "accepts_from": list(s.accepts_from),
         }
         for s in manifest.scope_specs()
@@ -582,6 +585,12 @@ async def sync_files(session: AsyncSession, settings: Settings) -> list[str]:
 
 def scope_allowed(scope: str, patterns: Iterable[str]) -> bool:
     return any(scope == p or fnmatch.fnmatchcase(scope, p) for p in patterns)
+
+
+def outside_scopes(product: Product) -> list[str]:
+    """Return the subset of agent scopes available for third-party consent."""
+    internal = {str(s["name"]) for s in product.scopes if s.get("outside") == "false"}
+    return [s for s in product.agent_scopes or [] if s not in internal]
 
 
 @dataclass(slots=True)
