@@ -73,6 +73,14 @@ The web client requests approval access at sign-in. If that permission is declin
 
 ![Preview available 45-minute portfolio reviews in London.](docs/images/detail.png)
 
+### Find a booked interview
+
+Search by guest or meeting title. Switch between your calendar and team bookings to locate the right host before rescheduling. To change future availability, edit the event type instead.
+
+**[Find upcoming bookings by guest or meeting.](docs/guide/en/features.md)**
+
+![Find upcoming bookings by guest or meeting.](docs/images/page.png)
+
 ## AI agents and human review
 
 <p>
@@ -113,6 +121,10 @@ sequenceDiagram
 
 > [!CAUTION]
 > Rescheduling can leave a stale meeting link in someone’s calendar. Check the invitation each participant received and the status of the original slot.
+
+**[Filter active event types by title and check the duration of each slot.](docs/guide/en/features.md)**
+
+![Filter active event types by title and check the duration of each slot.](docs/images/context.png)
 
 ## System design
 
@@ -260,6 +272,8 @@ The sample chart renders **54 Kubernetes objects** without test hooks. Open the 
 <a href="docs/releases.md"><img src="docs/guide/badges/ghcr.svg" alt="GHCR" height="28"></a>
 <a href=".github/workflows/release.yml"><img src="docs/guide/badges/signatures.svg" alt="Signatures" height="28"></a>
 </p>
+
+[Download the release package](https://github.com/resana-ai/vaght/releases) · [Browse GitHub Packages](https://github.com/orgs/resana-ai/packages)
 
 Before rolling out Vaght, match the signed container images to the Helm chart and Git commit. The [release guide](docs/releases.md) lists the image paths, checksums and verification commands.
 
