@@ -48,7 +48,10 @@ def rows() -> list[tuple[str, str, str]]:
 
 def web_rows() -> list[tuple[str, str, str]]:
     """``NAME: z.<type>().default("x")`` lines of the web app's env schema, with the comment above."""
-    lines = WEB_ENV.read_text().splitlines()
+    # Prettier may wrap the Zod method chain as well as a long default string.
+    schema = re.sub(r"\n[ \t]+(?=\.)", "", WEB_ENV.read_text())
+    schema = re.sub(r'\.default\(\s*("[^\n]+")\s*,?\s*\)', r".default(\1)", schema)
+    lines = schema.splitlines()
     out = []
     for i, line in enumerate(lines):
         match = re.match(r"\s+([A-Z_]+): z\.(.*),\s*$", line)
@@ -61,7 +64,7 @@ def web_rows() -> list[tuple[str, str, str]]:
             if default
             else ("optional" if "optional" in expression else "required")
         )
-        if shown.startswith('"') and len(shown) > 60:
+        if name != "OIDC_SCOPES" and shown.startswith('"') and len(shown) > 60:
             shown = shown[:57] + '…"'
         comment = ""
         if i > 0 and lines[i - 1].strip().startswith("/**"):

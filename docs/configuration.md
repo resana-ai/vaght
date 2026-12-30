@@ -79,4 +79,5 @@ Read once on the server; nothing here reaches the browser.
 | `OIDC_PUBLIC_ISSUER` | `optional` | Issuer as the browser sees it, when it differs from the in-cluster address (local compose). |
 | `OIDC_CLIENT_ID` | `"vaght-web"` |  |
 | `OIDC_CLIENT_SECRET` | `optional` |  |
+| `OIDC_SCOPES` | `"openid profile email offline_access core.connections:write vaght.availability:read vaght.event_types:read vaght.event_types:write vaght.schedules:read vaght.schedules:write vaght.calendars:write vaght.bookings:read vaght.bookings:write vaght.links:write vaght.teams:write vaght.reports:read core.ai:use core.agents:write core.approvals:write"` |  |
 | `SESSION_SECRET` | `"dev-only-session-secret-change-me-000000"` |  |
