@@ -52,6 +52,7 @@ class Platform(Protocol):
         title: dict[str, str],
         body: dict[str, str],
         link: str | None = None,
+        idempotency_key: str | None = None,
     ) -> None: ...
     async def store_file(
         self, *, filename: str, content_type: str, data: bytes, purpose: str, org_id: str | None

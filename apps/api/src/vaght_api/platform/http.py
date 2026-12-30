@@ -329,12 +329,13 @@ class HttpPlatform:
         title: dict[str, str],
         body: dict[str, str],
         link: str | None = None,
+        idempotency_key: str | None = None,
     ) -> None:
         await self._call(
             "POST",
             "/notifications",
             headers={
-                "Idempotency-Key": uuid.uuid4().hex,
+                "Idempotency-Key": idempotency_key or uuid.uuid4().hex,
                 **({"X-Resana-Org": org_id} if org_id else {}),
             },
             json={

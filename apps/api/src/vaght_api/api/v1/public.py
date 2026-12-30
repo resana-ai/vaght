@@ -95,19 +95,15 @@ async def embed_config(
         raise not_found()
     await bind_tenant(session, emb.tenant_id)
     host = await session.get(Host, emb.host_id) if emb.host_id else None
-    if host is None or host.status != "active":
+    if host is None:
         raise not_found()
-    slug = None
-    if emb.target_kind == "event_type" and emb.event_type_id:
-        et = await session.get(EventType, emb.event_type_id)
-        if et is None or et.status == "archived":
-            raise not_found()
-        slug = et.slug
+    slug, team_slug = await pub.embed_target(session, emb, host)
     ent = await plans.entitlements(request.app.state.platform, emb.tenant_id)
     return {
         "id": emb.id,
         "username": host.username,
         "event_slug": slug,
+        **({"team_slug": team_slug} if team_slug else {}),
         "theme": emb.theme,
         "hide_header": emb.hide_header,
         "allowed_origins": emb.allowed_origins,
@@ -948,6 +944,7 @@ async def report_abuse(
         created_at=clock.now(),
     )
     session.add(row)
+    await session.flush()
     return {"id": row.id, "status": row.status}
 
 

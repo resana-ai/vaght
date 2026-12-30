@@ -25,6 +25,7 @@ from vaght_api.schemas import host as s
 from vaght_api.services import bookings, closures, plans, pools, reports
 from vaght_api.services.common import get
 from vaght_api.services.events import audit
+from vaght_api.services.public import embed_target
 from vaght_api.services.reminders import queue_message
 from vaght_api.settings import get_settings
 
@@ -94,6 +95,7 @@ async def create_pool(
         updated_at=now,
     )
     session.add(pool)
+    await session.flush()
     audit(session, who.principal, tenant_id=who.tenant_id, action="pool.created", target=pool.id)
     set_etag(response, pool.version)
     return pool_out(pool, [])
@@ -536,6 +538,8 @@ async def create_embed(
     platform: PlatformDep,
 ) -> Any:
     host = who.require_host()
+    if body.target == "event_type" and not body.event_type_id:
+        raise Problem(422, "validation-error", "Choose an event type to embed")
     ent = await plans.entitlements(platform, who.tenant_id)
     if plans.limit_of(ent, "embeds") >= 0:
         count = await session.scalar(
@@ -597,10 +601,10 @@ async def embed_qr(
     host = await get(session, Host, row.host_id or "")
     if who.host is None or who.host.id != host.id:
         raise not_found()
-    path = f"/{host.username}"
-    if row.event_type_id:
-        et = await get(session, EventType, row.event_type_id)
-        path += f"/{et.slug}"
+    slug, team_slug = await embed_target(session, row, host)
+    path = f"/t/{team_slug}" if team_slug else f"/{host.username}"
+    if slug:
+        path += f"/{slug}"
     qr = segno.make(f"{str(get_settings().web_url).rstrip('/')}{path}", error="m")
     import io
 

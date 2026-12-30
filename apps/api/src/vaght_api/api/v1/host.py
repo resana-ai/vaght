@@ -791,6 +791,8 @@ async def create_event_type(
     if owner == "team" and not et.coordinator_ids:
         et.coordinator_ids = [who.user_id]
     session.add(et)
+    # The insert materializes the initial version consumed by the first PATCH.
+    await session.flush()
     cache_of(request).invalidate()
     audit(
         session, who.principal, tenant_id=who.tenant_id, action="event_type.created", target=et.id
@@ -883,6 +885,7 @@ async def patch_event_type(
 async def duplicate_event_type(
     event_type_id: str,
     request: Request,
+    response: Response,
     who: Annotated[Access, Depends(access("vaght.event_types:write"))],
     session: TenantDB,
     platform: PlatformDep,
@@ -950,6 +953,8 @@ async def duplicate_event_type(
         updated_at=now,
     )
     session.add(copy)
+    await session.flush()
+    set_etag(response, copy.version)
     cache_of(request).invalidate()
     return event_type_out(copy)
 
@@ -1035,6 +1040,7 @@ async def create_schedule(
         updated_at=now,
     )
     session.add(sch)
+    await session.flush()
     cache_of(request).invalidate()
     set_etag(response, sch.version)
     return schedule_out(sch, [])
@@ -1139,7 +1145,11 @@ async def delete_override(
     from datetime import date
 
     sch = await _own_schedule(session, who, schedule_id)
-    row = await session.get(DateOverride, (sch.id, date.fromisoformat(day)))
+    try:
+        when = date.fromisoformat(day)
+    except ValueError as exc:
+        raise Problem(422, "validation-error", "date is YYYY-MM-DD") from exc
+    row = await session.get(DateOverride, (sch.id, when))
     if row is not None:
         await session.delete(row)
     cache_of(request).invalidate()

@@ -20,6 +20,7 @@ from vaght_api.domain.tz import DAY, Interval, zone
 from vaght_api.errors import Problem
 from vaght_api.models.booking import Booking, EventType, Guest, SchedulingLink
 from vaght_api.models.hosting import Host, OrgSettings
+from vaght_api.models.ops import EmbedConfig
 from vaght_api.problems import not_found
 from vaght_api.services import availability as avail
 from vaght_api.services.common import bind_tenant, find_across_tenants, unseal
@@ -35,6 +36,29 @@ async def host_by_username(session: AsyncSession, username: str) -> Host | None:
         return None
     await bind_tenant(session, host.tenant_id)
     return host
+
+
+async def embed_target(
+    session: AsyncSession, embed: EmbedConfig, host: Host
+) -> tuple[str | None, str | None]:
+    """Resolve a widget and its QR to the same current host or team appointment."""
+    if host.status != "active" or embed.tenant_id != host.tenant_id or embed.host_id != host.id:
+        raise not_found()
+    if embed.target_kind == "page":
+        return None, None
+    if embed.target_kind != "event_type" or not embed.event_type_id:
+        raise not_found()
+    et = await session.get(EventType, embed.event_type_id)
+    if et is None or et.tenant_id != embed.tenant_id or et.status == "archived":
+        raise not_found()
+    if et.owner_kind == "team":
+        org = await session.get(OrgSettings, embed.tenant_id)
+        if org is None or not org.team_page_enabled or not org.slug:
+            raise not_found()
+        return et.slug, org.slug
+    if et.owner_kind != "host" or et.host_id != host.id:
+        raise not_found()
+    return et.slug, None
 
 
 async def event_type_by_id(session: AsyncSession, event_type_id: str) -> EventType:

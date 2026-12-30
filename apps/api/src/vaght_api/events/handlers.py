@@ -44,33 +44,37 @@ def _org(event: dict[str, Any]) -> str | None:
     return str(org) if org else None
 
 
+async def _affected_calendars(
+    session: AsyncSession, event: dict[str, Any], *, active_only: bool
+) -> list[CalendarLink]:
+    """Older events omit the tenant. Never treat a missing id as a local calendar."""
+    data = event["data"]
+    connection_id = data.get("connection_id")
+    if not isinstance(connection_id, str) or not connection_id.strip():
+        return []
+    org_id = _org(event)
+    if data.get("org_id") and data["org_id"] != org_id:
+        return []
+    stmt = select(CalendarLink).where(
+        CalendarLink.connection_id == connection_id,
+        CalendarLink.status == "active" if active_only else CalendarLink.status != "revoked",
+    )
+    if org_id:
+        stmt = stmt.where(CalendarLink.tenant_id == org_id)
+    return list(await session.scalars(stmt))
+
+
 async def on_connection_revoked(
     session: AsyncSession, platform: Platform, event: dict[str, Any]
 ) -> None:
     """Stop syncing that calendar, drop its busy cache (within the hour: here at once) and tell the host."""
-    connection_id = event["data"].get("connection_id")
-    if not connection_id:
-        return
-    for link in (
-        await session.scalars(
-            select(CalendarLink).where(
-                CalendarLink.connection_id == connection_id, CalendarLink.status != "revoked"
-            )
-        )
-    ).all():
+    for link in await _affected_calendars(session, event, active_only=False):
         await bind_tenant(session, link.tenant_id)
         await mark_revoked(session, link, "connection_revoked")
 
 
 async def on_sync_failed(session: AsyncSession, platform: Platform, event: dict[str, Any]) -> None:
-    connection_id = event["data"].get("connection_id")
-    for link in (
-        await session.scalars(
-            select(CalendarLink).where(
-                CalendarLink.connection_id == connection_id, CalendarLink.status == "active"
-            )
-        )
-    ).all():
+    for link in await _affected_calendars(session, event, active_only=True):
         await bind_tenant(session, link.tenant_id)
         link.status = "error"
         link.last_error = "connection.failed"

@@ -31,6 +31,7 @@ class FakePlatform:
         self.messages: list[dict[str, Any]] = []
         self.failing_channels: set[str] = set()
         self.notifications: list[dict[str, Any]] = []
+        self._notification_keys: set[str] = set()
         self.usage: list[dict[str, Any]] = []
         self.approvals: list[dict[str, Any]] = []
         self.grants: dict[str, dict[str, Any]] = {}
@@ -134,7 +135,12 @@ class FakePlatform:
         title: dict[str, str],
         body: dict[str, str],
         link: str | None = None,
+        idempotency_key: str | None = None,
     ) -> None:
+        if idempotency_key:
+            if idempotency_key in self._notification_keys:
+                return
+            self._notification_keys.add(idempotency_key)
         self.notifications.append(
             {
                 "user_id": user_id,
