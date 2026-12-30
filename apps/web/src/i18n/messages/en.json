@@ -53,6 +53,8 @@
     }
   },
   "host": {
+    "chooseAppointment": "Choose an appointment",
+    "otherAppointments": "See all appointments",
     "noEventTypes": "No event types are published yet",
     "noEventTypesBody": "The host will add bookable times soon."
   },

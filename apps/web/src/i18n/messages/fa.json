@@ -53,6 +53,8 @@
     }
   },
   "host": {
+    "chooseAppointment": "نوع جلسه را انتخاب کنید",
+    "otherAppointments": "همهٔ جلسه‌ها",
     "noEventTypes": "هنوز نوع جلسه‌ای منتشر نشده",
     "noEventTypesBody": "میزبان به‌زودی زمان‌های رزرو را اضافه می‌کند."
   },
