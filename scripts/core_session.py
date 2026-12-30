@@ -152,6 +152,33 @@ def mailbox_code(address: str, *, timeout: float = 45) -> str:
     raise TimeoutError("No code from Core. Check Core worker delivery to Mailpit.")
 
 
+def install_vaght(web: httpx.Client, org: str, access_token: str) -> None:
+    """Install with the signed-in owner's existing permission and confirm the listed product."""
+    loopback(str(web.base_url))
+    if not re.fullmatch(r"[\w-]+", org):
+        raise ValueError("Expected a workspace identifier.")
+    path = f"/platform/v1/orgs/{org}/products"
+    headers = {"Authorization": f"Bearer {access_token}"}
+    installed = web.put(path + "/vaght", headers=headers)
+    if installed.status_code not in {200, 201}:
+        raise RuntimeError(f"Vaght installation failed ({installed.status_code})")
+
+    def matches(item: object) -> bool:
+        return (
+            isinstance(item, dict) and item.get("org_id") == org and item.get("product") == "vaght"
+        )
+
+    if not matches(installed.json()):
+        raise RuntimeError("Vaght installation receipt did not match this workspace.")
+    listed = web.get(path, headers=headers)
+    if listed.status_code != 200:
+        raise RuntimeError(f"Vaght installation check failed ({listed.status_code})")
+    data = listed.json()
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not any(matches(row) for row in items):
+        raise RuntimeError("Vaght installation was not listed for this workspace.")
+
+
 def new_owner() -> Owner:
     """Use the same verified account and workspace setup as a person using the web app."""
     email = f"vaght-{secrets.token_hex(10)}@resana.test"
@@ -189,10 +216,9 @@ def new_owner() -> Owner:
         org = re.fullmatch(r"/orgs/([\w-]+)", urlparse(created.headers.get("location", "")).path)
         if not org or created.status_code != 303:
             raise RuntimeError(f"Workspace creation failed ({created.status_code})")
-        path = f"/orgs/{org[1]}/products"
-        installed = web.post(
-            path + "/vaght", data={"action": "install", "csrf": _csrf(web.get(path).text)}
-        )
-        if installed.status_code != 303 or urlparse(installed.headers["location"]).path != path:
-            raise RuntimeError(f"Vaght installation failed ({installed.status_code})")
+    # Both embedded and standalone Core expose this public API. The embedded
+    # release does not include the separate product-management HTML screen.
+    installer = user_token(email, password, scope="openid profile core.orgs:write")
+    with httpx.Client(base_url=CORE, trust_env=False, timeout=30) as client:
+        install_vaght(client, org[1], installer["access_token"])
     return Owner(email, password, org[1])
