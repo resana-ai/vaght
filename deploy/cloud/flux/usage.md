@@ -8,12 +8,12 @@ python3 deploy/cloud/run.py flux \
   --namespace review \
   --source vaght-source \
   --service-account release-review \
-  --values-secret vaght-values \
+  --values-ref vaght-values \
   --output "$HOME/vaght-release.json"
 ```
 
-`--values-secret` accepts only a Secret name, a lowercase DNS label of up to
-63 characters. The manifest references the `values.yaml` key in that Secret.
+`--values-ref` accepts a Kubernetes Secret name as a lowercase DNS label of up to
+63 characters. The original `--values-secret` spelling has the same effect. The manifest references the `values.yaml` key in that Secret.
 Never pass credentials, file contents or a path here. The command generates
 JSON locally without reading or logging credentials, contacting a cluster or
 changing a release.
@@ -29,7 +29,7 @@ For a pipeline, omit `--output`. Standard output contains only the manifest.
 ```sh
 python3 deploy/cloud/run.py flux \
   --namespace review --source vaght-source \
-  --service-account release-review --values-secret vaght-values \
+  --service-account release-review --values-ref vaght-values \
   | python3 -m json.tool
 ```
 

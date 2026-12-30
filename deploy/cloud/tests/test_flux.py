@@ -42,6 +42,9 @@ def test_pipe_and_private_file_match(tmp_path: Path) -> None:
     assert stream.returncode == 0
     assert not stream.stderr
     assert not list(tmp_path.iterdir())
+    named = run(tmp_path, *ARGS[:-2], "--values-ref", ARGS[-1])
+    assert named.returncode == 0
+    assert named.stdout == stream.stdout
     resource = json.loads(stream.stdout)
     assert resource["kind"] == "HelmRelease"
     assert resource["metadata"] == {"name": CHART, "namespace": "review"}
