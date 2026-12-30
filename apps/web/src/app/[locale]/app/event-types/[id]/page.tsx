@@ -17,8 +17,8 @@ export default async function EventTypePage({ params }: Props) {
   const { locale, id } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("eventTypes");
-  const f = formatter(locale);
   const me = await getMe();
+  const f = formatter(locale, { cal: me?.host?.calendar_system, tz: me?.host?.time_zone });
   const et = await get<EventType>(`/v1/event-types/${id}`);
   const team = et.owner === "team" ? await maybe<{ enabled: boolean; slug: string | null }>("/v1/org/team-page") : null;
   const base =
@@ -73,6 +73,11 @@ export default async function EventTypePage({ params }: Props) {
         <EventTypeForm schedules={schedules} access={await meetingAccess(me)} action={updateEventType} et={et} />
         <Card className="h-fit space-y-2 p-4" aria-label={t("preview")}>
           <SectionTitle className="font-semibold">{t("preview")}</SectionTitle>
+          {me?.host?.time_zone ? (
+            <bdi dir="ltr" className="text-xs text-muted">
+              {me.host.time_zone}
+            </bdi>
+          ) : null}
           {et.preview?.stale ? <p className="text-xs text-muted">{t("previewStale")}</p> : null}
           {et.preview?.next_slots.length ? (
             <ul className="space-y-1 text-sm tabular-nums">
