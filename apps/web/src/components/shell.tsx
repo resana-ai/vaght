@@ -7,6 +7,7 @@ import type { copilotContext } from "@/lib/copilot";
 import { assistantHeader } from "@/lib/assistant-header";
 import { AppShell, type NavSection } from "@resana/ui/app-shell";
 import { Avatar } from "@resana/ui/avatar";
+import { initials } from "@resana/ui/format";
 import { Button } from "@resana/ui/button";
 import {
   DropdownMenu,
@@ -114,7 +115,7 @@ export function Shell({
             <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={t("account")}>
+                <Button variant="ghost" size="icon" aria-label={`${t("account")} · ${initials(userName)}`}>
                   <Avatar name={userName} size="sm" />
                 </Button>
               </DropdownMenuTrigger>

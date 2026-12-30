@@ -226,7 +226,8 @@ export function CommandField({
         className="rcp-field rcp-ask"
         onClick={openCommandMenu}
         aria-haspopup="dialog"
-        aria-label={label}
+        aria-description={label}
+        aria-keyshortcuts="Control+K Meta+K"
       >
         {icon}
         <span className="rcp-field-text">
@@ -240,7 +241,14 @@ export function CommandField({
     );
   }
   return (
-    <button type="button" className="rcp-field" onClick={openCommandMenu} aria-haspopup="dialog" aria-label={label}>
+    <button
+      type="button"
+      className="rcp-field"
+      onClick={openCommandMenu}
+      aria-haspopup="dialog"
+      aria-description={short ? label : undefined}
+      aria-keyshortcuts="Control+K Meta+K"
+    >
       {icon}
       <span className="rcp-field-text">{shown}</span>
       <kbd className="rcp-kbd">{shortcut}</kbd>

@@ -35,7 +35,9 @@ it("traps focus, respects IME composition and restores focus to a keyboard opene
     </>,
     "en",
   );
-  const opener = jump("Jump to a page…");
+  const opener = screen.getByRole("button", { name: /^Jump to…/ });
+  expect(opener).toHaveAccessibleDescription("Jump to a page…");
+  expect(opener).toHaveAttribute("aria-keyshortcuts", "Control+K Meta+K");
   opener.focus();
   fireEvent.keyDown(opener, { ctrlKey: true, key: "k" });
   expect(box()).toHaveFocus();
@@ -112,7 +114,7 @@ it("exposes no workflow without a workspace, including after pointer dismissal",
       <CommandPalette locale="fa" product={product} url={core} links={list} />
     </>,
   );
-  const opener = jump("رفتن به یک صفحه…");
+  const opener = screen.getByRole("button", { name: /^رفتن به یک صفحه…/ });
   fireEvent.click(opener);
   expect(screen.queryByText(playbooks[0].fa)).toBeNull();
   fireEvent.mouseDown(screen.getByRole("dialog"));
@@ -142,7 +144,9 @@ it.each([true, false])("honors reduced motion (%s) without hiding the assistant 
   const match = window.matchMedia("(prefers-reduced-motion: reduce)");
   vi.spyOn(window, "matchMedia").mockReturnValue({ ...match, matches: reduce });
   renderUI(<CommandField locale="en" copilot product={product} />, "en");
-  const field = jump("Find a workflow or a page…");
+  const field = screen.getByRole("button", { name: /^Copilot/ });
+  expect(field).toHaveAccessibleDescription("Find a workflow or a page…");
+  expect(field).toHaveAccessibleName(/Ctrl K|⌘K/);
   expect(field).toHaveTextContent(playbooks[0].en);
   act(() => {
     vi.advanceTimersByTime(4250);
