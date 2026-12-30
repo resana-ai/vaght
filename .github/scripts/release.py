@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,18 @@ def capture(*args: str, env: dict[str, str] | None = None) -> str:
             raise RuntimeError(result.stdout.strip())
         result.check_returncode()
     return result.stdout
+
+
+def read_index(reference: str) -> str:
+    """Allow GHCR time to serve a newly pushed index at the original digest."""
+    command = ("docker", "buildx", "imagetools", "inspect", "--raw", reference)
+    for delay in (2, 4, 8, 16, 30):
+        try:
+            return capture(*command)
+        except subprocess.CalledProcessError:
+            print(f"Image index unavailable. Retrying the same digest in {delay}s.", flush=True)
+            time.sleep(delay)
+    return capture(*command)
 
 
 def write_json(path: Path, data: Any) -> None:
@@ -188,7 +201,7 @@ class Release:
             )
             digest = digest_of(json.loads(metadata.read_text())[target]["containerimage.digest"])
         reference = f"{image}@{digest}"
-        raw = capture("docker", "buildx", "imagetools", "inspect", "--raw", reference)
+        raw = read_index(reference)
         platforms = {
             item.get("platform", {}).get("architecture")
             for item in json.loads(raw)["manifests"]
@@ -255,6 +268,14 @@ class Release:
                 digests=pins,
             )
 
+    def chart_labels(self) -> dict[str, str]:
+        return {
+            "org.opencontainers.image.source": self.source,
+            "org.opencontainers.image.revision": self.sha,
+            "org.opencontainers.image.version": self.version,
+            "org.opencontainers.image.url": f"{self.source}/releases/tag/{self.tag}",
+        }
+
     def stage(self, dest: Path, records: dict[str, dict[str, Any]]) -> None:
         import yaml
 
@@ -272,6 +293,12 @@ class Release:
             shutil.copytree(service, dest / "charts/resana-service", ignore=ignore)
         else:
             shutil.copytree(chart, dest, ignore=ignore)
+        meta = dest / "Chart.yaml"
+        chart_data = yaml.safe_load(meta.read_text())
+        labels = dict(chart_data.get("annotations") or {})
+        labels.update(self.chart_labels())
+        chart_data["annotations"] = labels
+        meta.write_text(yaml.safe_dump(chart_data, sort_keys=False, allow_unicode=True))
         config = dest / "values.yaml"
         values = yaml.safe_load(config.read_text())
         self.configure(values, records)
@@ -286,6 +313,15 @@ class Release:
     def verify_package(self, package: Path, records: dict[str, dict[str, Any]]) -> int:
         import yaml
 
+        with tarfile.open(package, "r:gz") as archive:
+            metadata = archive.extractfile(f"{self.chart}/Chart.yaml")
+            if metadata is None:
+                raise ValueError("Missing packaged chart metadata")
+            annotations = yaml.safe_load(metadata).get("annotations") or {}
+            require(
+                self.chart_labels().items() <= annotations.items(),
+                "Chart origin does not match the release",
+            )
         result = capture("helm", "template", self.chart, str(package), *self.helm_flags())
         expected = {row["repository"] + "@" + row["digest"] for row in records.values()}
         observed: set[str] = set()
