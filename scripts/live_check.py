@@ -15,6 +15,7 @@ import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -160,13 +161,49 @@ def prepare(owner: core_session.Owner, username: str, *, seed: bool) -> tuple[di
         return headers, str(event["id"])
 
 
+def guest_availability(web: httpx.Client, event: str) -> None:
+    """Fail early if the guest calendar cannot reach the reservation store."""
+    core_session.loopback(str(web.base_url))
+    if not re.fullmatch(r"evt_[\w-]+", event):
+        raise ValueError("Expected a freshly created event type.")
+    zone = "Europe/Berlin"
+    first = datetime.now(ZoneInfo(zone)).date().replace(day=1)
+    # Match the English browser profile's calendar and choice of the fourth
+    # available day, including when very little of the current month remains.
+    for _ in range(2):
+        response = web.get(
+            f"/api/v/event-types/{event}/days",
+            params={
+                "month": first.strftime("%Y-%m"),
+                "tz": zone,
+                "cal": "gregorian",
+                "duration_min": 60,
+            },
+        )
+        if response.status_code != 200:
+            raise RuntimeError(
+                f"Guest calendar returned {response.status_code}. "
+                "Check the public API and Valkey reservation database."
+            )
+        data = response.json()
+        if data.get("event_type_id") != event or data.get("tz") != zone:
+            raise RuntimeError("Guest availability did not match the requested event and zone.")
+        if sum(day["slots"] > 0 for day in data["days"]) >= 4:
+            check("the public calendar offers at least four days", True)
+            return
+        first = (first + timedelta(days=32)).replace(day=1)
+    raise RuntimeError("Not enough guest dates. Check the new host's schedule and event horizon.")
+
+
 def browser() -> int:
     # Two owners let guests keep booking while the editor exercises every step,
     # including the single-active-event limit on an unmodified free plan.
     guest_profile = (
         "demo-host" if os.getenv("GITHUB_ACTIONS") == "true" else "visit-" + secrets.token_hex(6)
     )
-    prepare(core_session.new_owner(), guest_profile, seed=True)
+    _, event = prepare(core_session.new_owner(), guest_profile, seed=True)
+    with httpx.Client(base_url=core_session.WEB, trust_env=False, timeout=30) as guest:
+        guest_availability(guest, event)
     editor = core_session.new_owner()
     editor_profile = "host-" + secrets.token_hex(6)
     prepare(editor, editor_profile, seed=False)

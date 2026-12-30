@@ -105,6 +105,8 @@ services:
 
   valkey:
     image: ${MIRROR:-docker.io}/valkey/valkey:9-alpine
+    # Keep Core and Vaght's reservation store (database 26) separate.
+    command: ["valkey-server", "--databases", "32"]
     healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 3s, retries: 30 }
 
   redpanda:
