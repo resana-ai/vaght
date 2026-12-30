@@ -3,7 +3,7 @@
 ARG MIRROR=docker.io
 
 FROM ${MIRROR}/library/node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
-RUN apk add --no-cache libc6-compat && npm install --global pnpm@12.14.0
+RUN apk add --no-cache 'gcompat=~1.1.0' && npm install --global pnpm@12.14.0
 WORKDIR /repo
 
 FROM base AS deps

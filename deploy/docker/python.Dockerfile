@@ -31,7 +31,8 @@ ARG APP=api
 LABEL org.opencontainers.image.source="https://github.com/resana-ai/vaght" \
       org.opencontainers.image.vendor="Resana AI" \
       org.opencontainers.image.licenses="LicenseRef-Proprietary"
-RUN groupadd --system --gid 10001 app \
+RUN python -m pip uninstall --yes --quiet pip \
+ && groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid 10001 --home-dir /nonexistent --shell /usr/sbin/nologin app
 COPY --from=build --chown=10001:10001 /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 VAGHT_ENV=prod
