@@ -11,12 +11,13 @@ export default defineConfig({
   fullyParallel: false, // one signed-in person and one shared stack: the specs share state
   workers: 1,
   retries: process.env.CI ? 2 : 0,
-  reporter: [["html", { open: "never" }], ["list"]],
+  reporter: process.env.E2E_DISPOSABLE ? [["list"]] : [["html", { open: "never" }], ["list"]],
   use: {
-    baseURL: process.env.BASE_URL ?? "http://vaght.localhost:3500",
+    baseURL: process.env.BASE_URL ?? "http://localhost:3500",
     locale: "fa-IR",
     timezoneId: "Asia/Tehran",
-    trace: "retain-on-failure",
+    // Disposable sessions and booking links must not be saved in a trace.
+    trace: process.env.E2E_DISPOSABLE ? "off" : "retain-on-failure",
     launchOptions,
   },
   projects: [

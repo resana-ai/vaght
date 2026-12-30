@@ -241,9 +241,9 @@ make dev
 
 For an existing Core installation, register [the product manifest](deploy/resana/product.yaml) and configure both `vaght-web` and `vaght-api` using the [external Core instructions](docs/external-core.md). The manifest declares clients, scopes, tools, events, plans and quotas. [Scope tests](apps/api/tests/unit/test_core_scopes.py) compare the requested scopes with Core’s route table.
 
-The optional `uv run python scripts/live_check.py` exercise requires a private test account and isolated calendars.
+Use `make e2e` and `make live` only on the isolated Compose development stack. Keep delivery pointed at Mailpit. Each run signs up fresh `@resana.test` owners through Core, verifies the emailed code and installs Vaght in a new workspace. The browser suite separates the public booking profile from the event editor so the Free plan stays at one active event per owner. It uses all three Playwright profiles. Account details stay in the process and no account file is required. The synthetic records stay in the development database until you remove the development volumes.
 
-`scripts/live_check.py` signs Negar in through Core, makes her page and event type, connects her Resana
+`scripts/live_check.py` signs in a new owner through Core, creates the booking page and event type, connects the Resana
 calendar, books as a guest from Berlin, replays the booking with the same `Idempotency-Key`, loses a race
 for the same slot (409 with alternatives), calls `vaght.find_availability` and `vaght.create_booking`
 through Core's MCP gateway (the second waits for approval, a person approves it in Core, the repeated call

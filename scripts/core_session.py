@@ -1,22 +1,43 @@
-"""Sign in the demo person on a running Resana Core and get tokens, the way the web app does.
+"""Create disposable test owners using the Compose stack's Core, signup and Mailpit.
 
-Used by ``scripts/live_check.py`` and the Playwright demo. Needs only httpx. Core's own pages take
-the e-mail and password (``/signin``), then the OAuth code flow with PKCE runs for ``vaght-web``.
+The fixture runs the public account, workspace, product installation and PKCE flows.
+All addresses are generated for this process. It never reads an account file.
 """
 
 import base64
 import hashlib
+import os
 import re
 import secrets
+import time
+from dataclasses import dataclass
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 
-CORE = "http://core.localhost:8080"
+
+def loopback(value: str) -> str:
+    parts = urlparse(value)
+    if (
+        parts.scheme != "http"
+        or parts.hostname not in {"localhost", "127.0.0.1", "::1"}
+        or parts.username is not None
+        or parts.password is not None
+        or parts.path not in {"", "/"}
+        or parts.params
+        or parts.query
+        or parts.fragment
+    ):
+        raise ValueError("Development checks require loopback HTTP origins.")
+    return value.rstrip("/")
+
+
+CORE = loopback(os.getenv("E2E_CORE", "http://localhost:8080"))
+WEB = loopback(os.getenv("BASE_URL", "http://localhost:3500"))
+API = loopback(os.getenv("E2E_API", "http://localhost:9500"))
+MAILPIT = loopback(os.getenv("E2E_MAILPIT", "http://localhost:8025"))
 WEB_CLIENT = "vaght-web"
-REDIRECT = "http://vaght.localhost:3500/api/auth/callback"
-DEMO_EMAIL = "negar@diginow.example"
-DEMO_PASSWORD = "Resana-Demo-2026!"  # noqa: S105 - the seeded demo person of the dev stack
+REDIRECT = WEB + "/api/auth/callback"
 SCOPES = (
     "openid profile email offline_access vaght.availability:read vaght.event_types:read "
     "vaght.event_types:write vaght.schedules:read vaght.schedules:write vaght.calendars:write "
@@ -33,8 +54,8 @@ def _csrf(html: str) -> str:
 
 
 def user_token(
-    email: str = DEMO_EMAIL,
-    password: str = DEMO_PASSWORD,
+    email: str,
+    password: str,
     *,
     core: str = CORE,
     scope: str = SCOPES,
@@ -44,6 +65,9 @@ def user_token(
 ) -> dict[str, str]:
     """The token response of a person's code flow (``access_token``, ``refresh_token``…).
     ``resource`` (RFC 8707) adds an audience, e.g. ``{core}/mcp`` for Core's MCP gateway."""
+    loopback(core)
+    if not re.fullmatch(r"vaght-[a-f0-9]{20}@resana\.test", email):
+        raise ValueError("Use a synthetic Vaght owner.")
     with httpx.Client(base_url=core, follow_redirects=False, trust_env=False, timeout=30) as web:
         page = web.get("/signin")
         signed = web.post(
@@ -57,12 +81,13 @@ def user_token(
             .decode()
             .rstrip("=")
         )
+        state = secrets.token_urlsafe(24)
         query = {
             "response_type": "code",
             "client_id": client,
             "redirect_uri": redirect,
             "scope": scope,
-            "state": "live",
+            "state": state,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
         }
@@ -70,8 +95,16 @@ def user_token(
             query["resource"] = resource
         auth = web.get("/oauth/authorize", params=query)
         if auth.status_code not in (302, 303):
-            raise RuntimeError(f"authorize refused: {auth.status_code} {auth.text[:200]}")
-        code = parse_qs(urlparse(auth.headers["location"]).query)["code"][0]
+            raise RuntimeError(f"authorize refused: {auth.status_code}")
+        location = auth.headers["location"]
+        params = parse_qs(urlparse(location).query)
+        if (
+            location.split("?", 1)[0] != redirect
+            or params.get("state") != [state]
+            or not params.get("code")
+        ):
+            raise RuntimeError("Core declined the test client's authorization")
+        code = params["code"][0]
         token = web.post(
             "/oauth/token",
             data={
@@ -88,18 +121,78 @@ def user_token(
         return body
 
 
-def service_token(
-    client: str = "vaght-api",
-    secret: str = "vaght-api-dev-secret",  # noqa: S107 - dev default of the manifest client
-    *,
-    core: str = CORE,
-    scope: str = "platform",
-    audience: str | None = None,
-) -> dict[str, str]:
-    data = {"grant_type": "client_credentials", "scope": scope}
-    if audience:
-        data["audience"] = audience
-    response = httpx.post(f"{core}/oauth/token", data=data, auth=(client, secret), trust_env=False)
-    response.raise_for_status()
-    body: dict[str, str] = response.json()
-    return body
+@dataclass(frozen=True, repr=False)
+class Owner:
+    email: str
+    password: str
+    org: str
+
+    def token(self, *, resource: str | None = None) -> str:
+        return user_token(self.email, self.password, resource=resource)["access_token"]
+
+
+def mailbox_code(address: str, *, timeout: float = 45) -> str:
+    """Only accept a code in a message addressed to the exact test recipient."""
+    if not re.fullmatch(r"vaght-[a-f0-9]{20}@resana\.test|98\d{10}@sms\.localhost", address):
+        raise ValueError("Expected a generated development address.")
+    stop = time.monotonic() + timeout
+    with httpx.Client(base_url=MAILPIT, trust_env=False, timeout=5) as mailbox:
+        while time.monotonic() < stop:
+            result = mailbox.get(
+                "/api/v1/search", params={"query": f"to:{address}"}
+            ).raise_for_status()
+            for row in result.json().get("messages") or []:
+                if not any(to.get("Address") == address for to in row["To"]):
+                    continue
+                message = mailbox.get(f"/api/v1/message/{row['ID']}").raise_for_status()
+                code = re.search(r"\b(\d{6})\b", message.json().get("Text") or "")
+                if code:
+                    return code[1]
+            time.sleep(0.4)
+    raise TimeoutError("No code from Core. Check Core worker delivery to Mailpit.")
+
+
+def new_owner() -> Owner:
+    """Use the same verified account and workspace setup as a person using the web app."""
+    email = f"vaght-{secrets.token_hex(10)}@resana.test"
+    password = secrets.token_urlsafe(28) + "Aa9!"
+    with httpx.Client(base_url=CORE, trust_env=False, timeout=30) as web:
+        form = web.get("/signup").raise_for_status()
+        sent = web.post(
+            "/signup",
+            data={
+                "email": email,
+                "name": "Vaght Host",
+                "password": password,
+                "accept": "yes",
+                "csrf": _csrf(form.text),
+            },
+        ).raise_for_status()
+        signed = web.post(
+            "/signin/code/verify",
+            data={
+                "email": email,
+                "code": mailbox_code(email),
+                "purpose": "verify",
+                "csrf": _csrf(sent.text),
+            },
+        )
+        if signed.status_code not in {302, 303}:
+            raise RuntimeError(f"Signup verification failed ({signed.status_code})")
+        created = web.post(
+            "/orgs/new",
+            data={
+                "name": "Vaght Scheduling",
+                "csrf": _csrf(web.get("/orgs/new").text),
+            },
+        )
+        org = re.fullmatch(r"/orgs/([\w-]+)", urlparse(created.headers.get("location", "")).path)
+        if not org or created.status_code != 303:
+            raise RuntimeError(f"Workspace creation failed ({created.status_code})")
+        path = f"/orgs/{org[1]}/products"
+        installed = web.post(
+            path + "/vaght", data={"action": "install", "csrf": _csrf(web.get(path).text)}
+        )
+        if installed.status_code != 303 or urlparse(installed.headers["location"]).path != path:
+            raise RuntimeError(f"Vaght installation failed ({installed.status_code})")
+    return Owner(email, password, org[1])

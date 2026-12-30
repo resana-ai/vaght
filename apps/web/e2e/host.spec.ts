@@ -1,10 +1,6 @@
-import { expect, expectAccessible, message, path, signIn, test } from "./support";
+import { EDITOR, expect, expectAccessible, message, path, signIn, test } from "./support";
 
-/**
- * Negar signs in with Resana, sees her day, makes an event type, reads and changes her hours and
- * connects her Resana calendar (spec §2 scenario 1: "under five minutes"). The dashboard pages are
- * checked with axe as they are visited.
- */
+/** Sign in and visit every host screen, then publish and retire an event type. */
 test.describe("the host dashboard", () => {
   test("sign in, the day, event types, hours, calendars, bookings, reports and settings", async ({ page }, info) => {
     const locale = info.project.name.endsWith("-en") ? "en" : "fa";
@@ -33,15 +29,26 @@ test.describe("the host dashboard", () => {
     const t = (key: string) => message(locale, key);
     const slug = `e2e-${Date.now().toString(36)}`;
     await signIn(page, path(locale, "/app/event-types/new"));
-    await page.getByLabel(t("eventTypes.fields.title")).fill(`جلسه‌ی آزمایشی ${slug}`);
-    await page.getByLabel(t("eventTypes.slug")).fill(slug);
-    await page
-      .getByRole("button", { name: /./ })
-      .filter({ hasText: new RegExp(`${t("eventTypes.create")}|${t("eventTypes.save")}`) })
-      .first()
-      .click();
+    const editor = page.locator("form").filter({ has: page.locator('input[name="slug"]') });
+    await editor.getByLabel(t("eventTypes.fields.title")).fill(`Portfolio review ${slug}`);
+    await editor.locator('input[name="slug"]').fill(slug);
+    await editor.getByRole("button", { name: t("eventTypes.create"), exact: true }).click();
     await expect(page).toHaveURL(/\/app\/event-types\/evt_/);
-    await page.goto(path(locale, `/negar/${slug}`));
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(slug);
+    const location = new URL(page.url());
+    const details = path(locale, location.pathname.replace(/^\/en\//, "/"));
+    try {
+      await page.goto(path(locale, `/${EDITOR}/${slug}`));
+      await expect(page.getByRole("heading", { level: 1 })).toContainText(slug);
+    } finally {
+      // Preserve the one-active-event Free limit between projects.
+      await page.goto(details);
+      await editor.locator("select[name=status]").selectOption("archived");
+      await editor.getByRole("button", { name: t("eventTypes.save"), exact: true }).click();
+      await expect(
+        page.getByText(t("eventTypes.statuses.archived"), { exact: true }).filter({ visible: true }).first(),
+      ).toBeVisible();
+      await page.reload();
+      await expect(editor.locator("select[name=status]")).toHaveValue("archived");
+    }
   });
 });

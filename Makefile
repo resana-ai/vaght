@@ -44,7 +44,7 @@ test-integration: ## API tests against a real PostgreSQL 18
 	uv run pytest -m integration
 
 e2e: ## Playwright e2e and axe checks of the web app against a running stack (web :3500, API :9500, Core :8080)
-	pnpm --filter web e2e --project=desktop-fa --project=mobile-fa --project=desktop-en
+	uv run python scripts/live_check.py --browser
 
 openapi: ## export the OpenAPI document and regenerate the typed web client
 	uv run python -m vaght_api.export_openapi > contracts/openapi/openapi.json

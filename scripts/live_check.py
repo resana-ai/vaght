@@ -1,23 +1,19 @@
-"""The live run of Vaght on the Resana stack (README "On the stack").
+"""Check a running development stack with fresh synthetic accounts.
 
-Signs in the demo person through Core v2, onboards her page, connects her Resana calendar, books as
-a guest, calls tools through Core's MCP gateway (one `outward` tool through approval) and reads the
-events from Redpanda. Run it with the stack up (``$SP/stack/vaght/*.sh``)::
-
-    uv run python scripts/live_check.py
-
-Prints one line per check; exits 1 when any check fails.
+Run ``make e2e`` for the browser suite, or ``make live`` for calendar, approval,
+notification and event checks. Run from the Vaght checkout with the Compose
+development stack up. Never point the stack at a real delivery service.
 """
 
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -26,20 +22,13 @@ sys.path.insert(0, __file__.rsplit("/", 1)[0])
 import core_session
 
 CORE = core_session.CORE
-API = "http://localhost:9500"
-MAILPIT = "http://localhost:8025"
-DEMO_FILE = os.environ.get(
-    "VAGHT_DEMO_FILE",
-    "/tmp/claude-0/s/278782047699/scratchpad/stack/core2/demo.json",  # noqa: S108 - the dev stack's seed
-)
-DEMO = json.loads(Path(DEMO_FILE).read_text())
-ORG = DEMO["org_id"]
+API = core_session.API
 RESULTS: list[tuple[str, bool, str]] = []
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
     RESULTS.append((name, ok, detail))
-    print(f"{'PASS' if ok else 'FAIL'}  {name}  {detail}")
+    print(f"{'PASS' if ok else 'FAIL'}  {name}")
 
 
 def mcp(client: httpx.Client, headers: dict[str, str], name: str, args: dict[str, Any]) -> Any:
@@ -76,8 +65,14 @@ def topic_events(topic: str) -> list[dict[str, Any]]:
     """Every event on a topic (rpk waits for more, so it is cut off after a few seconds)."""
     cmd = [
         "docker",
+        "compose",
+        "-f",
+        "compose.yaml",
+        "-f",
+        "compose.core.yaml",
         "exec",
-        "resana-hire-redpanda-1",
+        "-T",
+        "redpanda",
         "rpk",
         "topic",
         "consume",
@@ -106,65 +101,106 @@ def topic_events(topic: str) -> list[dict[str, Any]]:
     return events
 
 
-def main() -> int:
-    user = core_session.user_token()["access_token"]
-    mcp_user = core_session.user_token(resource=f"{CORE}/mcp")["access_token"]
-    auth = {"Authorization": f"Bearer {user}", "X-Resana-Org": ORG}
-    host = httpx.Client(base_url=API, headers=auth, trust_env=False, timeout=30)
-    # a fresh "browser" per run: the abuse gate counts attempts per device and asks for a challenge
-    guest = httpx.Client(
-        base_url=API,
-        headers={"X-Vaght-Device": uuid.uuid4().hex},
-        trust_env=False,
-        timeout=30,
+def prepare(owner: core_session.Owner, username: str, *, seed: bool) -> tuple[dict[str, str], str]:
+    """Create a real booking profile. Keep the editor's one free slot free."""
+    headers = {"Authorization": f"Bearer {owner.token()}", "X-Resana-Org": owner.org}
+    identity = (
+        httpx.get(f"{CORE}/platform/v1/me", headers=headers, trust_env=False, timeout=20)
+        .raise_for_status()
+        .json()
     )
-
-    me = host.get("/v1/me").json()
-    check(
-        "sign in through Core v2 and /v1/me",
-        me.get("user_id") == DEMO["user_id"],
-        f"roles={me.get('roles')}",
-    )
-
-    onboarded = host.get("/v1/host")
-    if onboarded.status_code == 404:
-        onboarded = host.post(
-            "/v1/host",
-            json={"username": "negar", "display_name": "نگار احمدی", "time_zone": "Asia/Tehran"},
-        )
-    check(
-        "host page exists",
-        onboarded.status_code in (200, 201),
-        onboarded.json().get("username", ""),
-    )
-
-    types = host.get("/v1/event-types").json()["items"]
-    event_type = next((t for t in types if t["slug"] == "consult"), None)
-    if event_type is None:
-        made = host.post(
-            "/v1/event-types",
-            json={
-                "slug": "consult",
-                "title": "مشاوره ۶۰ دقیقه‌ای",
-                "durations": [60],
-                "min_notice_min": 60,
-                "locations": [
-                    {"kind": "custom", "label": "لینک", "url": "https://meet.example/negar"}
-                ],
-            },
-        )
-        event_type = made.json()
-    check("event type", bool(event_type.get("id")), event_type.get("id", ""))
-    et = event_type["id"]
-    for old in host.get("/v1/event-types").json()["items"]:
-        if old["slug"].startswith("otp-") and old.get("status") != "archived":
-            got = host.get(f"/v1/event-types/{old['id']}")
-            host.patch(
-                f"/v1/event-types/{old['id']}",
-                json={"status": "archived"},
-                headers={"If-Match": got.headers.get("etag", '"1"')},
+    with httpx.Client(base_url=API, headers=headers, trust_env=False, timeout=30) as host:
+        me = host.get("/v1/me").raise_for_status().json()
+        if not (
+            identity["email_verified"]
+            and identity["email"] == owner.email
+            and me["user_id"] == identity["sub"]
+            and me["org_id"] == owner.org
+        ):
+            raise RuntimeError("The Vaght session does not match its verified workspace")
+        check("sign in through Core v2 and /v1/me", True)
+        profile = (
+            host.post(
+                "/v1/host",
+                json={
+                    "username": username,
+                    "display_name": "Mina Lane",
+                    "time_zone": "Asia/Tehran",
+                },
             )
+            .raise_for_status()
+            .json()
+        )
+        if profile["username"] != username:
+            raise RuntimeError("Unexpected host address")
+        check("host page exists", True)
+        if not seed:
+            return headers, ""
+        event = (
+            host.post(
+                "/v1/event-types",
+                json={
+                    "slug": "consult",
+                    "title": "Portfolio review",
+                    "durations": [60],
+                    "min_notice_min": 60,
+                    "locations": [
+                        {
+                            "kind": "custom",
+                            "label": "Studio",
+                            "url": "https://meet.resana.test/portfolio",
+                        }
+                    ],
+                },
+            )
+            .raise_for_status()
+            .json()
+        )
+        check("event type", bool(event.get("id")))
+        return headers, str(event["id"])
 
+
+def browser() -> int:
+    # Two owners let guests keep booking while the editor exercises every step,
+    # including the single-active-event limit on an unmodified free plan.
+    guest_profile = (
+        "demo-host" if os.getenv("GITHUB_ACTIONS") == "true" else "visit-" + secrets.token_hex(6)
+    )
+    prepare(core_session.new_owner(), guest_profile, seed=True)
+    editor = core_session.new_owner()
+    editor_profile = "host-" + secrets.token_hex(6)
+    prepare(editor, editor_profile, seed=False)
+    environment = dict(
+        os.environ,
+        BASE_URL=core_session.WEB,
+        E2E_CORE=CORE,
+        E2E_EMAIL=editor.email,
+        E2E_PASSWORD=editor.password,
+        E2E_USERNAME=guest_profile,
+        E2E_EDITOR=editor_profile,
+        E2E_DISPOSABLE="1",
+    )
+    command = [
+        "pnpm",
+        "--filter",
+        "web",
+        "e2e",
+        "--project=desktop-fa",
+        "--project=mobile-fa",
+        "--project=desktop-en",
+    ]
+    return subprocess.run(command, check=False, env=environment).returncode  # noqa: S603
+
+
+def main() -> int:
+    owner = core_session.new_owner()
+    username = "live-" + secrets.token_hex(6)
+    auth, et = prepare(owner, username, seed=True)
+    mcp_user = owner.token(resource=f"{CORE}/mcp")
+    host = httpx.Client(base_url=API, headers=auth, trust_env=False, timeout=30)
+    guest = httpx.Client(
+        base_url=API, headers={"X-Vaght-Device": uuid.uuid4().hex}, trust_env=False, timeout=30
+    )
     links = host.get("/v1/calendars").json()["items"]
     if not any(c["provider"] == "resana" for c in links):
         host.post("/v1/calendars", json={"provider": "resana", "write_target": True})
@@ -177,7 +213,7 @@ def main() -> int:
     )
 
     # --- a guest books -------------------------------------------------------------------------
-    page = guest.get("/v1/public/pages/negar")
+    page = guest.get(f"/v1/public/pages/{username}")
     check("public page", page.status_code == 200 and bool(page.json().get("event_types")))
     today = datetime.now(UTC).date()
     slot = None
@@ -207,7 +243,7 @@ def main() -> int:
         "guest": {
             "name": "سامان احمدی",
             "phone": guest_phone,
-            "email": "saman@example.com",
+            "email": "guest@resana.test",
             "time_zone": "Europe/Berlin",
             "locale": "fa",
         },
@@ -250,7 +286,9 @@ def main() -> int:
             "durations": [30],
             "min_notice_min": 60,
             "require_phone_otp": True,
-            "locations": [{"kind": "custom", "label": "لینک", "url": "https://meet.example/otp"}],
+            "locations": [
+                {"kind": "custom", "label": "لینک", "url": "https://meet.resana.test/otp"}
+            ],
         },
     )
     otp_type = made_otp.json()
@@ -291,25 +329,8 @@ def main() -> int:
     sent = guest.post("/v1/public/otp", json={"event_type_id": otp_type["id"], "phone": phone})
     check("the code is requested (201)", sent.status_code == 201, sent.text[:120])
     digits = "98" + phone[1:]
-    code = None
-    for _ in range(20):
-        found_mail = httpx.get(
-            f"{MAILPIT}/api/v1/search",
-            params={"query": f"to:{digits}@sms.localhost"},
-            trust_env=False,
-            timeout=10,
-        ).json()
-        if found_mail.get("messages"):
-            message = httpx.get(
-                f"{MAILPIT}/api/v1/message/{found_mail['messages'][0]['ID']}",
-                trust_env=False,
-                timeout=10,
-            ).json()
-            hit = re.search(r"\b(\d{6})\b", message.get("Text", ""))
-            code = hit.group(1) if hit else None
-            break
-        time.sleep(1)
-    check("the SMS reached Mailpit through Core", code is not None, f"to {digits}@sms.localhost")
+    code = core_session.mailbox_code(f"{digits}@sms.localhost")
+    check("the SMS reached Mailpit through Core", bool(code))
     wrong = guest.post(
         "/v1/public/otp/verify",
         json={
@@ -347,36 +368,37 @@ def main() -> int:
     )
 
     # --- the booking reaches the host's calendar and the guest's mail ----------------------------
-    time.sleep(8)
     detail = host.get(f"/v1/bookings/{booking['id']}").json()
-    check(
-        "booking in the host list with external ids",
-        detail.get("status") == "confirmed",
-        f"calendar_write={detail.get('calendar_write')}",
-    )
-    seen = httpx.get(
-        f"{CORE}/platform/v1/notifications",
-        params={"product": "vaght"},
-        headers=auth,
-        trust_env=False,
-        timeout=10,
-    )
-    items = (seen.json() or {}).get("items", []) if seen.status_code == 200 else []
-    check(
-        "the host's in-app notification reached Core",
-        any("new_booking" in (n.get("kind") or "") for n in items),
-        f"{len(items)} notifications",
-    )
+    check("booking in the host list", detail.get("status") == "confirmed")
+    # The Compose scheduler runs reminders every 30 seconds. Match this
+    # booking rather than another host alert from the OTP exercise.
+    deadline = time.monotonic() + 65
+    notified = False
+    with httpx.Client(base_url=CORE, headers=auth, trust_env=False, timeout=10) as inbox:
+        while time.monotonic() < deadline:
+            seen = inbox.get(
+                "/platform/v1/notifications", params={"product": "vaght"}
+            ).raise_for_status()
+            if any(
+                n.get("org_id") == owner.org
+                and n.get("kind") == "vaght.host_new_booking"
+                and (n.get("link") or "").endswith(f"/app/bookings/{booking['id']}")
+                for n in seen.json()["items"]
+            ):
+                notified = True
+                break
+            time.sleep(1)
+    check("the host's in-app notification reached Core", notified)
 
     # --- tools through Core's MCP gateway ------------------------------------------------------
     gw = httpx.Client(base_url=CORE, trust_env=False, timeout=60)
     h = {
         "Authorization": f"Bearer {mcp_user}",
-        "X-Resana-Org": ORG,
+        "X-Resana-Org": owner.org,
         "Accept": "application/json, text/event-stream",
         "Content-Type": "application/json",
     }
-    listed = mcp(gw, h, "vaght.list_event_types", {"username": "negar"})
+    listed = mcp(gw, h, "vaght.list_event_types", {"username": username})
     check(
         "vaght.list_event_types through the gateway",
         bool(listed.get("event_types")),
@@ -388,7 +410,7 @@ def main() -> int:
         h,
         "vaght.find_availability",
         {
-            "target": {"username": "negar", "event_slug": "consult"},
+            "target": {"username": username, "event_slug": "consult"},
             "from": (start - timedelta(days=1)).isoformat(),
             "to": (start + timedelta(days=2)).isoformat(),
             "tz": "Asia/Tehran",
@@ -410,11 +432,12 @@ def main() -> int:
     approval_id = (
         first.get("approval_id") or (re.search(r"apr_\w+", json.dumps(first)) or [None])[0]
     )
+    check("the approval is addressable", bool(approval_id))
     if approval_id:
         decided = httpx.post(
             f"{CORE}/platform/v1/approvals/{approval_id}/decision",
             json={"decision": "approved"},
-            headers={"Authorization": f"Bearer {user}", "X-Resana-Org": ORG},
+            headers=auth,
             trust_env=False,
             timeout=30,
         )
@@ -432,7 +455,7 @@ def main() -> int:
     listed_b = mcp(gw, h, "vaght.list_bookings", {"role": "host"})
     check(
         "vaght.list_bookings hides contacts",
-        guest_phone not in json.dumps(listed_b) and "saman@example.com" not in json.dumps(listed_b),
+        guest_phone not in json.dumps(listed_b) and "guest@resana.test" not in json.dumps(listed_b),
     )
 
     # --- events ----------------------------------------------------------------------------------
@@ -455,4 +478,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(browser() if sys.argv[1:] == ["--browser"] else main())

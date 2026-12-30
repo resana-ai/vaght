@@ -137,7 +137,9 @@ jobs:
           VAGHT_RATE_LIMITS: "false"
       - run: pnpm --filter web exec playwright install --with-deps chromium
       - name: "End-to-end + accessibility (axe): booking pages, the dashboard, the manage link"
-        run: pnpm --filter web e2e --project=desktop-fa --project=mobile-fa --project=desktop-en
+        # Verify fresh Mailpit-only owners through the public signup form first.
+        # The guest booking page also serves the Lighthouse check immediately below.
+        run: uv run python scripts/live_check.py --browser
         env:
           BASE_URL: http://localhost:3500
           E2E_CORE: http://localhost:8080

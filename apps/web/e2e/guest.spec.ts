@@ -1,10 +1,10 @@
 import { expect, expectAccessible, message, path, test, USERNAME } from "./support";
 
 /**
- * A guest with no account books Negar's page from Berlin, sees the time in both zones, moves the
- * booking with the link in the confirmation and cancels it (spec §2 scenario 1 and §3 "جابه‌جایی").
+ * A guest with no account books a host’s page from Berlin, sees the time in both zones, uses the
+ * management link in the confirmation and cancels the booking (spec §2 scenario 1 and §3 "جابه‌جایی").
  */
-test.describe("a guest books, moves and cancels", () => {
+test.describe("a guest books, manages and cancels", () => {
   test.use({ timezoneId: "Europe/Berlin" });
 
   test("the booking page, the three steps and the manage link", async ({ page }, info) => {
@@ -15,26 +15,25 @@ test.describe("a guest books, moves and cancels", () => {
     await expectAccessible(page, "the host's page");
 
     // step 1: the event type, a day and a time in the guest's own zone
-    await page
-      .getByRole("link", { name: /./ })
-      .filter({ has: page.locator("h2, h3") })
-      .first()
-      .click();
-    await expect(page.getByLabel(t("book.timeZone"))).toHaveValue("Europe/Berlin"); // detected, not the host's
-    const day = page
-      .locator("button[aria-label]:not([disabled])")
-      .filter({ hasNot: page.locator("svg") })
-      .nth(2);
+    await page.locator(`main a[href$="/${USERNAME}/consult"]`).click();
+    await expect(page.getByLabel(t("book.timeZone"), { exact: true })).toHaveValue("Europe/Berlin");
+    const table = page.locator("main table").first();
+    await expect(table).toHaveAttribute("aria-busy", "false");
+    const days = table.locator("button:enabled");
+    // A run close to a month boundary may have no working days left.
+    if ((await days.count()) < 4) await page.getByRole("button", { name: t("book.nextMonth"), exact: true }).click();
+    const day = days.nth(3);
     await day.click();
-    const time = page.getByRole("button", { name: /^\d{1,2}:\d{2}$|^[۰-۹]{2}:[۰-۹]{2}$/ }).first();
+    await expect(day).toHaveAttribute("aria-pressed", "true");
+    const time = page.getByRole("button", { name: /^[0-9۰-۹]{2}:[0-9۰-۹]{2}/ }).first();
     await expect(time).toBeVisible();
     await expectAccessible(page, "the day and time step");
     await time.click();
 
     // step 2: the form (name and one way to be reached)
-    await page.getByLabel(t("book.name")).fill("سامان احمدی");
-    await page.getByLabel(t("book.phone")).fill("09351112233");
-    await expect(page.getByText(t("book.hostTime"))).toBeVisible(); // both zones side by side
+    await page.locator('main input[name="name"]').fill("Arman Rezaei");
+    await page.locator('main input[name="email"]').fill("visitor@resana.test");
+    await expect(page.locator("main form bdi")).toHaveText(["Europe/Berlin", "Asia/Tehran"]); // both zones side by side
     await expectAccessible(page, "the form step");
     await page.getByRole("button", { name: t("book.confirm") }).click();
 
@@ -46,14 +45,15 @@ test.describe("a guest books, moves and cancels", () => {
 
     // the manage page: details, then cancel (no sign-in: the link is the key)
     await page.goto(href);
-    await expect(page.getByText(t("manage.status.confirmed"))).toBeVisible();
+    await expect(page.getByText(t("manage.status.confirmed"), { exact: true }).first()).toBeVisible();
     await expectAccessible(page, "the manage page");
     await page
       .getByRole("button", { name: t("link.cancel") })
       .first()
       .click();
-    await page.getByRole("button", { name: t("link.cancelConfirm") }).click();
-    await expect(page.getByText(t("manage.status.cancelled"))).toBeVisible();
+    await page.getByRole("combobox", { name: t("link.reason") }).selectOption("conflict");
+    await page.getByRole("button", { name: t("link.cancelConfirm"), exact: true }).click();
+    await expect(page.getByText(t("manage.status.cancelled"), { exact: true }).first()).toBeVisible();
   });
 });
 

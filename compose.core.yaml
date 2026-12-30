@@ -1,6 +1,10 @@
 # Mounts Vaght's own manifest into every Core process (Core loads each file of
 # CORE_PRODUCT_MANIFESTS at start-up). `make dev` passes it after compose.yaml.
 x-manifest: &manifest
+  # Include env_file configures Compose substitution only. The image defaults
+  # to /app/deploy/products, so every process must use the mounted directory.
+  environment:
+    CORE_PRODUCT_MANIFESTS: /etc/resana/products
   volumes: ["./deploy/resana:/etc/resana/products:ro"]
 
 services:
