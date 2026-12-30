@@ -86,7 +86,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ""
     ports: ["${WEB_PORT:-3500}:3000"]
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/healthz"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/healthz"]
       interval: 5s
       retries: 30
     depends_on:
