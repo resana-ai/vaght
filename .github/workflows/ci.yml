@@ -69,7 +69,15 @@ jobs:
         run: |
           uv run python -m vaght_api.export_openapi > /tmp/openapi.json
           diff -u apps/api/openapi.json /tmp/openapi.json || { echo "::error::apps/api/openapi.json is stale — run make openapi"; exit 1; }
-          curl -fsSL https://raw.githubusercontent.com/oasdiff/oasdiff/main/install.sh | sh -s -- -b .bin v1.34.1
+          set -euo pipefail
+          archive=oasdiff_1.34.1_linux_amd64.tar.gz
+          mkdir -p .bin
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/oasdiff/oasdiff/releases/download/v1.34.1/$archive" \
+            --output ".bin/$archive"
+          printf '%s  %s\n' '75775f65b0adebd26a8e013af51a799342dfdc6262d89efa9e3b7bdf89657d90' ".bin/$archive" | sha256sum --check
+          tar -xzf ".bin/$archive" -C .bin oasdiff
+          .bin/oasdiff --version
           if gh release download --repo "${{ github.repository }}" --pattern openapi.json --dir /tmp/base 2>/dev/null; then
             .bin/oasdiff breaking /tmp/base/openapi.json apps/api/openapi.json --fail-on ERR
           else
@@ -250,7 +258,7 @@ jobs:
   publish:
     name: Release verified build
     needs: [api, web, e2e, images, chart, release-preview]
-    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main')
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && vars.RESANA_RELEASE_PLEASE == 'true'))
     permissions:
       contents: write
       packages: write

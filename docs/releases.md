@@ -22,7 +22,7 @@ A pull request or a review branch runs a preview. Its local Helm package carries
 
 The publishing job waits for the required CI jobs. A release tag like `v1.2.3` or `v1.2.3-rc.1` must resolve to the exact commit under test. The chart version and image tags omit the leading `v`. A prerelease stays off the latest release pointer.
 
-A successful main branch run can also prepare a version pull request with Release Please. When that pull request lands, the same run packages its tag. An ordinary main branch update without a new release skips publication.
+Push a version tag on the reviewed main commit to publish its signed images, chart and release files. For an automated version pull request, enable pull request creation for GitHub Actions and set the repository variable `RESANA_RELEASE_PLEASE` to `true`. Release Please then prepares the pull request after a successful main branch run. When that pull request lands, the same run packages its tag. An ordinary main branch update without a new release skips publication.
 
 > [!IMPORTANT]
 > Protect release tags and the main branch. Allow GitHub Actions to write repository releases and packages and obtain an OIDC token. Existing GHCR packages must permit writes by this repository. Keyless signing records the workflow identity and artifact digest in a public transparency log. Review that disclosure before publishing a private project.
