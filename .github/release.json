@@ -1,10 +1,6 @@
 {
   "chart": "vaght",
-  "images": [
-    "api",
-    "sync",
-    "web"
-  ],
+  "images": ["api", "sync", "web"],
   "openapi": "apps/api/openapi.json",
   "use_repository_name": true
 }
