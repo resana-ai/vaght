@@ -10,7 +10,7 @@ import { SectionTitle } from "@resana/ui/section-title";
 import { NativeSelect } from "@resana/ui/select";
 import { SwitchField } from "@resana/ui/switch";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/action-form";
 import { DateTimeField } from "@/components/date-time-field";
 import type { Schedule } from "@/lib/types";
@@ -198,19 +198,38 @@ export function NewPlan() {
 
 export function Explain({ eventTypes, tz }: { eventTypes: { id: string; title: string }[]; tz: string }) {
   const t = useTranslations("availability");
+  const [selected, setSelected] = useState(eventTypes[0]?.id ?? "");
+  const revision = useRef(0);
   const [answer, setAnswer] = useState<{
     offered: boolean;
     reasons: { code: string; host_id?: string; calendar_link_id?: string }[];
   } | null>(null);
+  function clearAnswer() {
+    revision.current += 1;
+    setAnswer(null);
+  }
+  async function check(form: FormData) {
+    const submitted = revision.current;
+    const result = await explain(form);
+    if (submitted === revision.current) setAnswer(result.ok ? (result.data ?? null) : null);
+    return result;
+  }
   return (
     <Card className="space-y-3 p-5">
       <SectionTitle className="font-semibold">{t("why")}</SectionTitle>
       <p className="text-sm text-muted">{t("whyHint")}</p>
-      <ActionForm action={explain} onSuccess={(r) => setAnswer(r.data ?? null)}>
+      <ActionForm action={check} reset={false}>
         <input type="hidden" name="tz" value={tz} />
         <div className="grid items-end gap-3 sm:grid-cols-3">
           <Field label={t("eventType")}>
-            <NativeSelect name="event_type_id">
+            <NativeSelect
+              name="event_type_id"
+              value={selected}
+              onChange={(event) => {
+                setSelected(event.target.value);
+                clearAnswer();
+              }}
+            >
               {eventTypes.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.title}
@@ -219,7 +238,7 @@ export function Explain({ eventTypes, tz }: { eventTypes: { id: string; title: s
             </NativeSelect>
           </Field>
           <Field label={t("when")} hint={tz}>
-            <DateTimeField name="start" required />
+            <DateTimeField name="start" required onChange={clearAnswer} />
           </Field>
           <SubmitButton variant="outline">{t("check")}</SubmitButton>
         </div>

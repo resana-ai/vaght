@@ -42,6 +42,7 @@ export function ActionForm<T>({
   action,
   success,
   onSuccess,
+  reset = true,
   className,
   children,
   id,
@@ -53,7 +54,7 @@ export function ActionForm<T>({
   /** Toast after success when the action itself returns no message. */
   success?: string;
   onSuccess?: (result: Extract<ActionResult<T>, { ok: true }>) => void;
-  /** React already clears submitted inputs on success, including explicit reset forms. */
+  /** Set false for a query whose answer must stay beside its inputs. */
   reset?: boolean;
   className?: string;
   children: ReactNode;
@@ -63,7 +64,7 @@ export function ActionForm<T>({
   // null when idle, false while waiting, true when the draft must survive React's reset.
   const preserve = useRef<boolean | null>(null);
   const [state, dispatch] = useActionState(async (_: ActionResult<T> | null, form: FormData) => {
-    preserve.current = false;
+    preserve.current = !reset;
     const result = await action(form);
     report(result, success, "form");
     if (!result.ok) preserve.current = true;

@@ -3,8 +3,8 @@
 import { getTranslations } from "next-intl/server";
 import type { ActionResult } from "@/lib/action-result";
 import { flag, idempotency, int, list, settle, text } from "@/lib/actions";
-import { zonedToUtcIso } from "@/lib/tz";
 import { call, ifMatch } from "@/lib/v";
+import { hostStart } from "../host-time";
 
 const DAY_NAMES = ["sat", "sun", "mon", "tue", "wed", "thu", "fri"];
 
@@ -91,10 +91,12 @@ export async function explain(
 ): Promise<
   ActionResult<{ offered: boolean; reasons: { code: string; host_id?: string; calendar_link_id?: string }[] }>
 > {
-  const tz = text(form, "tz") ?? "Asia/Tehran";
-  const start = zonedToUtcIso(text(form, "start") ?? "", tz);
+  const parsed = await hostStart(form);
+  if (!parsed.ok) return parsed;
   return settle(
-    await call("GET", "/v1/availability/explain", { query: { event_type_id: text(form, "event_type_id"), start } }),
+    await call("GET", "/v1/availability/explain", {
+      query: { event_type_id: text(form, "event_type_id"), start: parsed.start },
+    }),
   );
 }
 

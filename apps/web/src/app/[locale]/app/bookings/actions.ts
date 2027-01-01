@@ -3,8 +3,8 @@
 import { getTranslations } from "next-intl/server";
 import type { ActionResult } from "@/lib/action-result";
 import { idempotency, int, settle, text } from "@/lib/actions";
-import { zonedToUtcIso } from "@/lib/tz";
 import { call } from "@/lib/v";
+import { hostStart } from "../host-time";
 
 const id = (form: FormData) => text(form, "id") ?? "";
 
@@ -31,10 +31,11 @@ export async function declineBooking(form: FormData): Promise<ActionResult> {
 
 export async function rescheduleBooking(form: FormData): Promise<ActionResult> {
   const t = await getTranslations("bookings");
-  const start = zonedToUtcIso(text(form, "start") ?? "", text(form, "tz") ?? "Asia/Tehran");
+  const parsed = await hostStart(form);
+  if (!parsed.ok) return parsed;
   return settle(
     await call("POST", `/v1/bookings/${id(form)}/reschedule`, {
-      body: { start },
+      body: { start: parsed.start },
       headers: idempotency(form),
     }),
     t("rescheduled"),

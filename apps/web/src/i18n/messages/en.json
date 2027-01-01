@@ -16,6 +16,7 @@
   },
   "errors": {
     "genericTitle": "Something went wrong",
+    "invalidLocalTime": "That time does not exist on this date in this time zone. Choose a different time.",
     "genericBody": "That did not work. Please try again in a moment.",
     "retry": "Try again",
     "home": "Back to the home page",

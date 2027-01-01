@@ -72,6 +72,25 @@ describe("a form that posts to a server action", () => {
     );
   });
 
+  it("keeps the query visible when showing an answer for a chosen option", async () => {
+    const onSuccess = vi.fn();
+    renderUI(
+      <ActionForm action={async () => ({ ok: true })} reset={false} onSuccess={onSuccess}>
+        <select name="event" aria-label="Event" defaultValue="intro">
+          <option value="intro">Introduction</option>
+          <option value="panel">Interview panel</option>
+        </select>
+        <SubmitButton>Check</SubmitButton>
+      </ActionForm>,
+    );
+    const input = screen.getByRole("combobox");
+    await userEvent.selectOptions(input, "panel");
+    await userEvent.click(screen.getByRole("button"));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole("button")).toBeEnabled());
+    expect(input).toHaveValue("panel");
+  });
+
   it("clears its inputs after success when asked, and tells the caller", async () => {
     const onSuccess = vi.fn();
     renderUI(
