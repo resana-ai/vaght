@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { createTranslator } from "next-intl";
+import { createTranslator, NextIntlClientProvider } from "next-intl";
 import { expect, it, vi } from "vitest";
 import en from "@/i18n/messages/en.json";
 import fa from "@/i18n/messages/fa.json";
@@ -47,7 +47,14 @@ it.each(["fa", "en"])(
             preview: { next_slots: slots },
           },
     );
-    render(await EventTypePage({ params: Promise.resolve({ id: "portfolio", locale }) }));
+    const page = await EventTypePage({ params: Promise.resolve({ id: "portfolio", locale }) });
+    render(
+      <NextIntlClientProvider locale={locale} messages={locale === "fa" ? fa : en} timeZone={zone}>
+        {page}
+      </NextIntlClientProvider>,
+    );
+    const listPath = locale === "en" ? "/en/app/event-types" : "/app/event-types";
+    expect(screen.getByRole("navigation").querySelector("a")).toHaveAttribute("href", listPath);
     const f = formatter(locale, { tz: zone, cal: calendar });
     for (const slot of slots) {
       expect(screen.getByText(f.dateTime(slot))).toBeVisible();
