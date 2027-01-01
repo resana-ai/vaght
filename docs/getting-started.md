@@ -50,10 +50,11 @@ sequenceDiagram
     end
 ```
 
-1. Sign in as the host. Set working hours in Tehran and create a 30-minute event type with a clear title and a location. Allow enough notice for a guest booking.
-2. Open its public link in a private window. Set a second time zone, for example Berlin. Read the day and time in the guest zone before selecting a slot. Changing the calendar display must preserve the same instant.
-3. Use a synthetic contact and confirm the booking. Compare the host and guest views. If someone else claimed that slot, select a new time from the offered alternatives.
-4. Inspect the reminder time and the private management link in the isolated mail capture. For a connected calendar, check whether the event write succeeded independently of the booking.
+1. Register a synthetic host in Core, create a workspace and add Vaght to it. Open Vaght, sign in to that workspace and finish setting up the host’s booking page.
+2. In Availability, choose Asia/Tehran and enter working hours. Leave closed days blank. In Event types, create a 30-minute interview with a clear title and a location. Set its status to Active and allow enough booking notice. For the first run, choose Email as the required contact and leave phone verification and host approval off.
+3. Open the event’s public link in a private window. Choose Europe/Berlin. Check the day and time in the guest zone before selecting a slot. Switching between Jalali and Gregorian dates should preserve the same instant.
+4. Enter a synthetic guest name and an address such as `guest@example.test`. Confirm the booking and compare the host and guest views. If someone else claimed the slot, pick one of the available alternatives.
+5. Open the guest’s management link on the confirmation page. Use that link to reschedule or cancel before the event’s deadline. A guest can move a booking up to three times. With email enabled in the private environment, check the confirmation in Mailpit. Check reminders separately when they are due. If you connected a calendar for event writes, check the write status separately from the booking.
 
 ## Check calendar access
 
