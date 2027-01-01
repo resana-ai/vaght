@@ -2,8 +2,10 @@
 
 import json
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select
 
@@ -11,10 +13,11 @@ from vaght_api import clock
 from vaght_api.db import system_session
 from vaght_api.events.consumer import handle
 from vaght_api.events.handlers import HANDLERS
-from vaght_api.jobs import attendance, reminders, retention
+from vaght_api.jobs import JobContext, attendance, reminders, retention
 from vaght_api.models.booking import Guest, Reminder
 from vaght_api.platform.fake import FakePlatform
 from vaght_api.services import abuse
+from vaght_api.settings import get_settings
 from vaght_common.cloudevents import dumps, make_event
 
 from .conftest import SAT, book, event_type, guest, onboard, slots
@@ -22,15 +25,12 @@ from .conftest import SAT, book, event_type, guest, onboard, slots
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-def ctx(app, platform):
-    from vaght_api.jobs import JobContext
-    from vaght_api.settings import get_settings
-
+def ctx(app: FastAPI, platform: FakePlatform) -> JobContext:
     return JobContext(get_settings(), app.state.sessionmaker, platform)
 
 
 async def test_confirmation_and_reminders_go_to_the_guest_in_their_language_and_time(
-    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     await onboard(client)
     et = await event_type(client, host_note="لطفاً ۵ دقیقه زودتر لینک را باز کنید")
@@ -68,7 +68,7 @@ async def test_confirmation_and_reminders_go_to_the_guest_in_their_language_and_
 
 
 async def test_a_reminder_in_the_guests_quiet_hours_moves_to_the_evening_before(
-    client: AsyncClient, anon: AsyncClient, app
+    client: AsyncClient, anon: AsyncClient, app: FastAPI
 ) -> None:
     await onboard(client)
     et = await event_type(client)
@@ -94,7 +94,12 @@ async def test_a_reminder_in_the_guests_quiet_hours_moves_to_the_evening_before(
 
 @pytest.mark.parametrize(("locale", "lead"), [("en", "in 35 min"), ("fa", "۳۵ دقیقه دیگر")])
 async def test_late_reminders_send_once_with_the_remaining_time(
-    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform, locale: str, lead: str
+    client: AsyncClient,
+    anon: AsyncClient,
+    app: FastAPI,
+    platform: FakePlatform,
+    locale: str,
+    lead: str,
 ) -> None:
     await onboard(client)
     et = await event_type(client)
@@ -119,7 +124,7 @@ async def test_late_reminders_send_once_with_the_remaining_time(
 
 
 async def test_a_worker_catching_up_at_the_start_sends_no_past_reminders(
-    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     await onboard(client)
     et = await event_type(client)
@@ -136,7 +141,7 @@ async def test_a_worker_catching_up_at_the_start_sends_no_past_reminders(
 
 
 async def test_a_failed_channel_falls_back_to_the_next_one(
-    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     await onboard(client)
     et = await event_type(client)
@@ -157,7 +162,7 @@ async def test_a_failed_channel_falls_back_to_the_next_one(
 
 
 async def test_message_failed_from_core_moves_to_the_next_channel(
-    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     await onboard(client)
     et = await event_type(client)
@@ -181,7 +186,7 @@ async def test_message_failed_from_core_moves_to_the_next_channel(
 
 
 async def test_guests_get_no_bot_messages_and_a_failed_sms_without_an_address_stops(
-    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     """A bot cannot write to a phone number: a wish for Bale or Telegram falls to SMS, and a number
     that fails is not texted again."""
@@ -207,7 +212,7 @@ async def test_guests_get_no_bot_messages_and_a_failed_sms_without_an_address_st
 
 
 async def test_attendance_is_asked_then_the_meeting_completes_unless_a_no_show_is_marked(
-    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     await onboard(client)
     et = await event_type(client)
@@ -256,7 +261,7 @@ async def test_guest_data_is_removed_on_request_and_the_booking_stays_for_the_ho
 
 
 async def test_retention_anonymises_after_the_period_and_the_dsr_erases_a_guest(
-    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     await onboard(client)
     et = await event_type(client)
@@ -294,7 +299,7 @@ async def test_retention_anonymises_after_the_period_and_the_dsr_erases_a_guest(
 
 
 async def test_core_data_requests_export_then_erase_a_guest_found_by_contact(
-    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     await onboard(client)
     et = await event_type(client)
@@ -303,7 +308,7 @@ async def test_core_data_requests_export_then_erase_a_guest_found_by_contact(
         await book(anon, et["id"], times[0]["start"], guest=guest(email="s@example.com"))
     ).status_code == 201
 
-    async def ask(dsr_id: str, kind: str, subject: dict) -> dict:
+    async def ask(dsr_id: str, kind: str, subject: dict[str, list[str]]) -> dict[str, Any]:
         event = make_event(
             type="core.dsr.requested",
             source="core",
@@ -336,7 +341,7 @@ async def test_core_data_requests_export_then_erase_a_guest_found_by_contact(
 
 
 async def test_only_vaghts_own_uninstall_hides_the_booking_pages(
-    client: AsyncClient, app, platform: FakePlatform
+    client: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     from vaght_api.models.hosting import Host
 
@@ -446,7 +451,7 @@ async def test_guards_phone_code_open_booking_limit_challenge_and_honeypot(
 
 
 async def test_proof_of_work_is_asked_only_after_a_burst_and_is_solvable(
-    client: AsyncClient, anon: AsyncClient, app
+    client: AsyncClient, anon: AsyncClient, app: FastAPI
 ) -> None:
     await onboard(client)
     et = await event_type(client)
@@ -502,7 +507,7 @@ async def test_usernames_are_validated_reserved_and_redirect_after_a_change(
 
 
 async def test_guest_moves_across_midnight_and_ics_and_reminder_follow(
-    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     await onboard(client)
     et = await event_type(client)
@@ -555,7 +560,7 @@ async def test_guest_moves_across_midnight_and_ics_and_reminder_follow(
 
 
 async def test_taken_or_expired_hold_offers_three_fresh_starts(
-    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     await onboard(client)
     et = await event_type(client)
