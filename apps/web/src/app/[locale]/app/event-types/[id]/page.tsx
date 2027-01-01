@@ -1,5 +1,6 @@
 import { Badge } from "@resana/ui/badge";
 import { Card } from "@resana/ui/card";
+import { crumbLink } from "@/components/app-link";
 import { PageHeader } from "@resana/ui/page-header";
 import { SectionTitle } from "@resana/ui/section-title";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -35,6 +36,7 @@ export default async function EventTypePage({ params }: Props) {
     <>
       <PageHeader
         title={et.title}
+        renderLink={crumbLink}
         breadcrumbs={[{ label: t("title"), href: "/app/event-types" }]}
         meta={
           <>

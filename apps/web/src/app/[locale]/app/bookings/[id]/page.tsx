@@ -2,6 +2,7 @@ import { RoomAccess } from "@/components/room-access";
 import { MeetAccess } from "@/components/meet-access";
 import { Badge } from "@resana/ui/badge";
 import { Card } from "@resana/ui/card";
+import { crumbLink } from "@/components/app-link";
 import { PageHeader } from "@resana/ui/page-header";
 import { SectionTitle } from "@resana/ui/section-title";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -30,6 +31,7 @@ export default async function BookingPage({ params }: Props) {
     <>
       <PageHeader
         title={b.event_type.title}
+        renderLink={crumbLink}
         breadcrumbs={[{ label: t("title"), href: "/app/bookings" }]}
         meta={
           <>
