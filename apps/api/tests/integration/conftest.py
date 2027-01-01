@@ -45,7 +45,9 @@ async def onboard(client: AsyncClient, username: str = "negar", **extra: Any) ->
         },
     )
     assert res.status_code == 201, res.text
-    return res.json()
+    payload = res.json()
+    assert isinstance(payload, dict)
+    return payload
 
 
 async def event_type(client: AsyncClient, slug: str = "consult", **extra: Any) -> dict[str, Any]:
@@ -60,7 +62,9 @@ async def event_type(client: AsyncClient, slug: str = "consult", **extra: Any) -
     }
     res = await client.post("/v1/event-types", json=body)
     assert res.status_code == 201, res.text
-    return res.json()
+    payload = res.json()
+    assert isinstance(payload, dict)
+    return payload
 
 
 def guest(name: str = "سامان احمدی", phone: str = "09351112233", **extra: Any) -> dict[str, Any]:
@@ -120,7 +124,9 @@ async def connect_test_calendar(
         "/v1/calendars", json={"provider": "fake", "write_target": write_target}
     )
     assert res.status_code == 201, res.text
-    return res.json()
+    payload = res.json()
+    assert isinstance(payload, dict)
+    return payload
 
 
 async def add_external(client: AsyncClient, link_id: str, start: str, end: str) -> str:

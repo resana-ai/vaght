@@ -1,7 +1,7 @@
 """A meeting type that needs the host's yes: the guest is told, waits, and gets the answer."""
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -88,7 +88,7 @@ async def test_a_host_cannot_attest_before_approval_or_start(
     path = f"/v1/bookings/{item['id']}"
     assert (await client.post(f"{path}/attended")).status_code == 409
     assert (await client.post(f"{path}/approve")).status_code == 200
-    starts = clock.datetime.fromisoformat(item["start"].replace("Z", "+00:00"))
+    starts = datetime.fromisoformat(item["start"].replace("Z", "+00:00"))
     clock.travel(starts - clock.now() - timedelta(seconds=10))
     assert (await client.post(f"{path}/attended")).status_code == 409
     assert (await client.get(path)).json()["status"] == "confirmed"
@@ -111,7 +111,7 @@ async def test_undo_no_show_preserves_one_completion(
     item = await asked(client, anon)
     path = f"/v1/bookings/{item['id']}"
     assert (await client.post(f"{path}/approve")).status_code == 200
-    starts = clock.datetime.fromisoformat(item["start"].replace("Z", "+00:00"))
+    starts = datetime.fromisoformat(item["start"].replace("Z", "+00:00"))
     clock.freeze(starts + timedelta(minutes=6))
     if attested:
         assert (await client.post(f"{path}/attended")).status_code == 200
@@ -157,7 +157,7 @@ async def test_a_request_without_an_answer_is_closed_at_its_start(
     client: AsyncClient, anon: AsyncClient, app: Any, platform: FakePlatform
 ) -> None:
     item = await asked(client, anon)
-    begins = clock.datetime.fromisoformat(item["start"].replace("Z", "+00:00"))
+    begins = datetime.fromisoformat(item["start"].replace("Z", "+00:00"))
     clock.travel(begins - clock.now() - timedelta(minutes=30))
     await reminders.job(ctx(app, platform))
     assert not [m for m in platform.messages if "یادآوری" in m["body"]]  # nothing to remind of yet
