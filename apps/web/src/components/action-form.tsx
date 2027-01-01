@@ -25,11 +25,11 @@ export function useFieldError(name: string): string | undefined {
   return useContext(FieldErrors)?.[name];
 }
 
-function report(result: ActionResult, fallback: string | undefined) {
+function report(result: ActionResult, fallback: string | undefined, source: "form" | "button") {
   if (result.ok) {
     const title = result.message ?? fallback;
     if (title) toast({ title, tone: "success" });
-  } else if (!result.error.fields) {
+  } else if (source === "button" || !result.error.fields) {
     toast({ title: result.error.title, description: result.error.detail ?? undefined, tone: "danger" });
   }
 }
@@ -42,7 +42,6 @@ export function ActionForm<T>({
   action,
   success,
   onSuccess,
-  reset = false,
   className,
   children,
   id,
@@ -54,22 +53,22 @@ export function ActionForm<T>({
   /** Toast after success when the action itself returns no message. */
   success?: string;
   onSuccess?: (result: Extract<ActionResult<T>, { ok: true }>) => void;
-  /** Clear the inputs after success (note boxes, "add" forms). */
+  /** React already clears submitted inputs on success, including explicit reset forms. */
   reset?: boolean;
   className?: string;
   children: ReactNode;
   "aria-label"?: string;
 }) {
   const [key, setKey] = useState(() => crypto.randomUUID());
-  const ref = useRef<HTMLFormElement>(null);
-  const refused = useRef(false);
+  // null when idle, false while waiting, true when the draft must survive React's reset.
+  const preserve = useRef<boolean | null>(null);
   const [state, dispatch] = useActionState(async (_: ActionResult<T> | null, form: FormData) => {
+    preserve.current = false;
     const result = await action(form);
-    report(result, success);
-    refused.current = !result.ok;
+    report(result, success, "form");
+    if (!result.ok) preserve.current = true;
     if (result.ok) {
       setKey(crypto.randomUUID());
-      if (reset) ref.current?.reset();
       onSuccess?.(result);
     }
     return result;
@@ -77,13 +76,18 @@ export function ActionForm<T>({
   const fields = state && !state.ok ? state.error.fields : undefined;
   return (
     <form
-      ref={ref}
       id={id}
       action={dispatch}
-      // React clears the inputs after every action, a refused one too. What the person typed stays then.
-      onReset={(event) => {
-        if (refused.current) event.preventDefault();
-        refused.current = false;
+      onChangeCapture={() => {
+        if (preserve.current !== null) preserve.current = true;
+      }}
+      onResetCapture={(event) => {
+        if (preserve.current) {
+          // Native reset listeners on switches run before the bubbling handler.
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        preserve.current = null;
       }}
       className={className}
       aria-label={ariaLabel}
@@ -139,7 +143,7 @@ export function ActionButton<T>({
         form.set("_idem", key);
         for (const [name, value] of Object.entries(fields ?? {})) form.set(name, value);
         const result = await action(form);
-        report(result, success);
+        report(result, success, "button");
         if (result.ok) {
           setKey(crypto.randomUUID());
           setOpen(false);
