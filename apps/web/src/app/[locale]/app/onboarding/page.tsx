@@ -10,7 +10,7 @@ export default async function OnboardingPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const me = await getMe();
-  if (me?.host) redirect("/app");
+  if (me?.host) redirect(locale === "en" ? "/en/app" : "/app");
   const t = await getTranslations("onboarding");
   return (
     <>

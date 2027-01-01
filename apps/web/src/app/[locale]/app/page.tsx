@@ -69,7 +69,7 @@ async function HostOverview({ locale }: { locale: string }) {
   // Load the authenticated host and their current schedule only for this request.
   await io();
   const me = await getMe();
-  if (!me?.host) redirect("/app/onboarding");
+  if (!me?.host) redirect(locale === "en" ? "/en/app/onboarding" : "/app/onboarding");
   const t = await getTranslations("today");
   const f = formatter(locale, { cal: me?.host?.calendar_system, tz: me?.host?.time_zone });
   const o = await get<Overview>("/v1/host/overview");
