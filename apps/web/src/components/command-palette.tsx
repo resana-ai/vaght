@@ -256,15 +256,7 @@ export function CommandField({
   );
 }
 
-/** Search locally. Only a named playbook and a verified workspace can open Core. */
-export function CommandPalette({
-  url,
-  org,
-  locale,
-  links = [],
-  onNavigate,
-  nonce,
-}: {
+interface CommandPaletteProps {
   url?: string | null;
   org?: string | null;
   product: string;
@@ -274,7 +266,15 @@ export function CommandPalette({
   links?: PaletteLink[];
   onNavigate?: (href: string) => void;
   nonce?: string;
-}) {
+}
+
+/** A persistent workspace header can outlive the page where search began. */
+export function CommandPalette(props: CommandPaletteProps) {
+  return <CommandSession key={`${props.locale}:${props.pathname ?? ""}`} {...props} />;
+}
+
+/** Search locally. Only a named playbook and a verified workspace can open Core. */
+function CommandSession({ url, org, locale, links = [], onNavigate, nonce }: CommandPaletteProps) {
   const lang: Lang = locale === "fa" ? "fa" : "en";
   const rtl = lang === "fa";
   const text = TEXT[lang];
@@ -331,6 +331,12 @@ export function CommandPalette({
   }, []);
 
   const show = useCallback(() => {
+    // Opening over a modal or menu leaves two layers handling the same Escape key.
+    const layers = document.querySelectorAll('[role="dialog"],[role="alertdialog"],[role="menu"],dialog[open]');
+    for (const layer of layers) {
+      if (layer.closest('[hidden],[inert],[aria-hidden="true"],[data-state="closed"]')) continue;
+      if (layer.contains(document.activeElement) || layer.checkVisibility?.() !== false) return;
+    }
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setActive(0);
     setOpen(true);
@@ -366,9 +372,11 @@ export function CommandPalette({
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener(OPEN, show);
+    if (open) window.addEventListener("popstate", close);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener(OPEN, show);
+      window.removeEventListener("popstate", close);
     };
   }, [open, close, show]);
 
