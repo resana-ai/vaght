@@ -169,6 +169,81 @@ it("keeps an unlisted schedule, a non-preset interval and an address-only third 
   expect(document.querySelector("form")!.checkValidity()).toBe(true);
 });
 
+it("remembers each place separately while comparing meeting options, including cleared values", () => {
+  show({ ...saved, locations: [{ kind: "custom", label: "Old", url: "https://example.org/old" }] });
+  const enter = (name: string, value: string) =>
+    fireEvent.change(document.querySelector(`[name="${name}"]`)!, { target: { value } });
+  const choose = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
+  enter("location_label", "Design review");
+  enter("address", "اتاق ۳");
+  enter("url", "https://example.org/new");
+  enter("map_url", "https://example.org/map");
+  choose(/Phone call/);
+  expect(sent().locations[0]).toMatchObject({ label: null, url: null, address: null, map_url: null });
+  enter("phone_by", "guest");
+  choose(/Custom link or address/);
+  expect(sent().locations[0]).toEqual({
+    kind: "custom",
+    label: "Design review",
+    address: "اتاق ۳",
+    url: "https://example.org/new",
+    map_url: "https://example.org/map",
+    phone_by: null,
+  });
+  enter("url", "");
+  enter("location_label", "");
+  choose(/Phone call/);
+  expect(sent().locations[0]).toMatchObject({ kind: "phone", phone_by: "guest", url: null });
+  choose(/Custom link or address/);
+  expect(sent().locations[0]).toMatchObject({ url: null, label: null });
+});
+
+it("keeps an alternative place draft only on its own row and submits only the active kind", () => {
+  show(saved);
+  const choose = (value: string) =>
+    fireEvent.change(screen.getByRole("combobox", { name: /Kind of place/ }), { target: { value } });
+  choose("in_person");
+  fireEvent.change(screen.getAllByRole("textbox", { name: /Map link/ })[1]!, {
+    target: { value: "https://example.org/map" },
+  });
+  choose("phone");
+  expect(sent().locations[1]).toEqual(saved.locations[1]);
+  choose("in_person");
+  expect(sent().locations[1]).toMatchObject({ kind: "in_person", map_url: "https://example.org/map" });
+  fireEvent.click(screen.getByRole("button", { name: "Remove this place" }));
+  expect(sent().locations).toEqual([saved.locations[0]]);
+});
+
+it("asks for a distinct guest choice when a new primary place duplicates an alternative", () => {
+  show(saved);
+  const form = document.querySelector("form")!;
+  fireEvent.click(screen.getByRole("radio", { name: /Phone call/ }));
+  const alternative = screen.getByRole("combobox", { name: /Kind of place/ });
+  expect(alternative).toHaveAttribute("aria-invalid", "true");
+  expect(form.checkValidity()).toBe(false);
+  alternative.focus();
+  fireEvent.change(alternative, { target: { value: "custom" } });
+  expect(alternative).toHaveFocus();
+  expect(alternative).not.toHaveAttribute("aria-invalid", "true");
+  const address = screen.getByRole("textbox", { name: /Address or link/ });
+  fireEvent.change(address, { target: { value: "Conference room" } });
+  expect(form.checkValidity()).toBe(true);
+  expect(sent().locations.map((location) => location.kind)).toEqual(["phone", "custom"]);
+});
+
+it("allows a title edit on an existing duplicate without silently discarding a place", () => {
+  const phone = saved.locations[1]!;
+  const locations = [
+    { ...phone, label: "First" },
+    { ...phone, label: "Second" },
+  ];
+  show({ ...saved, locations });
+  fireEvent.change(document.querySelector('[name="title"]')!, { target: { value: "Revised interview" } });
+  expect(screen.getByText("This place is listed twice.")).toBeVisible();
+  expect(document.querySelector("form")!.checkValidity()).toBe(true);
+  expect(sent()).toMatchObject({ title: "Revised interview", locations });
+});
+
 it("lets a host explicitly replace expired Meet with a permitted Teams link and preserve the rest", () => {
   const et = { ...saved, locations: [{ ...saved.locations[0]!, kind: "meet" as const }, saved.locations[1]!] };
   renderUI(

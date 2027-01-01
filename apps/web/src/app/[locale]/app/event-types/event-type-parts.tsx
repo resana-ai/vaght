@@ -403,6 +403,8 @@ export function QuestionBuilder({ initial }: { initial: Question[] }) {
 
 const needsLink = (kind: Place) => kind === "zoom" || kind === "teams";
 
+type PlaceRow = { id: number; current: LocationOption; drafts: Partial<Record<Place, LocationOption>> };
+
 /** Up to two more places: the guest chooses one of them when booking. */
 export function ExtraPlaces({
   initial,
@@ -414,32 +416,47 @@ export function ExtraPlaces({
   access: MeetingAccess;
 }) {
   const t = useTranslations("eventTypes");
-  const [items, setItems] = useState(initial);
+  const nextId = useRef(initial.length);
+  const [rows, setRows] = useState<PlaceRow[]>(() =>
+    initial.slice(1).map((current, id) => ({ id, current, drafts: {} })),
+  );
+  const items = rows.map((row) => row.current);
   const taken = [main, ...items.map((i) => i.kind)];
+  // Guests choose by kind. Additional selectors already exclude taken kinds,
+  // but changing the primary place can still collide with one of them.
+  const existingCount = initial.filter((place) => place.kind === main).length;
+  const newDuplicate = taken.filter((kind) => kind === main).length > Math.max(1, existingCount);
   const free = locationKinds.filter((k) => !taken.includes(k) && availability(k, access) === "ready");
   const change = (at: number, patch: Partial<LocationOption>) =>
-    setItems((all) => all.map((item, i) => (i === at ? { ...item, ...patch } : item)));
+    setRows((all) =>
+      all.map((row, i) => {
+        if (i !== at) return row;
+        const { current, drafts } = row;
+        if (!patch.kind) return { ...row, current: { ...current, ...patch } };
+        return {
+          id: row.id,
+          current: drafts[patch.kind] ?? { kind: patch.kind },
+          drafts: { ...drafts, [current.kind]: current },
+        };
+      }),
+    );
   return (
     <div className="grid gap-3">
       <input type="hidden" name="more_locations" value={JSON.stringify(items)} />
-      {items.map((item, i) => (
+      {rows.map(({ current: item, id }, i) => (
         <div
-          key={item.kind}
+          key={id}
           className="grid items-end gap-3 rounded-card border border-line p-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto]"
         >
-          <Field label={t("placeKind")} error={item.kind === main ? t("placeTwice") : undefined}>
+          <Field
+            label={t("placeKind")}
+            error={item.kind === main && newDuplicate ? t("placeTwice") : undefined}
+            hint={item.kind === main && !newDuplicate ? t("placeTwice") : undefined}
+          >
             <NativeSelect
               value={item.kind}
-              onChange={(e) =>
-                change(i, {
-                  kind: e.target.value as Place,
-                  url: null,
-                  address: null,
-                  map_url: null,
-                  phone_by: null,
-                  label: null,
-                })
-              }
+              ref={(node) => node?.setCustomValidity(item.kind === main && newDuplicate ? t("placeTwice") : "")}
+              onChange={(e) => change(i, { kind: e.target.value as Place })}
             >
               {[item.kind, ...free].map((k) => (
                 <option key={k} value={k}>
@@ -508,7 +525,7 @@ export function ExtraPlaces({
             variant="ghost"
             size="icon"
             aria-label={t("removePlace")}
-            onClick={() => setItems(items.filter((_, at) => at !== i))}
+            onClick={() => setRows(rows.filter((_, at) => at !== i))}
           >
             <Trash2 aria-hidden />
           </Button>
@@ -523,7 +540,7 @@ export function ExtraPlaces({
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => setItems([...items, { kind: free[0]! } as LocationOption])}
+            onClick={() => setRows([...rows, { id: nextId.current++, current: { kind: free[0]! }, drafts: {} }])}
           >
             <Plus aria-hidden /> {t("addPlace")}
           </Button>

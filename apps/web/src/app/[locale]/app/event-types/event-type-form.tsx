@@ -88,7 +88,7 @@ function Fields({ et, access, schedules }: { et?: EventType; access: MeetingAcce
         enteredUrl={enteredUrl}
         onUrl={(url) => setUrls((previous) => ({ ...previous, [place]: url }))}
       />
-      <ExtraPlaces initial={et?.locations.slice(1) ?? []} main={place} access={access} />
+      <ExtraPlaces initial={et?.locations ?? []} main={place} access={access} />
       <SwitchField
         name="requires_approval"
         label={t("approval")}
@@ -198,7 +198,7 @@ export function EventTypeForm({
 }) {
   return (
     <Card className="p-5">
-      <ActionForm action={action}>
+      <ActionForm key={et?.id ?? "new"} action={action}>
         <Fields et={et} schedules={schedules} access={{ ...access, team: et?.owner === "team" }} />
       </ActionForm>
     </Card>
