@@ -2,6 +2,7 @@
 
 import { IntegrationMark } from "@/components/integration-mark";
 import { RoomAccess } from "@/components/room-access";
+import { PhoneCall } from "@/components/phone-call";
 import { isSharedRoom, isVideo } from "@/lib/meeting-locations";
 import { MeetAccess } from "@/components/meet-access";
 import { calendarDraft } from "@/lib/google-calendar";
@@ -82,6 +83,7 @@ interface Created {
   };
   location: {
     kind: string;
+    phone_by?: "host" | "guest" | null;
     url?: string;
     address?: string;
     map_url?: string;
@@ -1242,6 +1244,13 @@ function Confirmation({
               </dd>
             </div>
           )
+        ) : created.location.kind === "phone" ? (
+          <div>
+            <dt className="text-muted">{t("where")}</dt>
+            <dd>
+              <PhoneCall caller={created.location.phone_by} />
+            </dd>
+          </div>
         ) : created.location.url || created.location.address ? (
           <div>
             <dt className="text-muted">{t("where")}</dt>

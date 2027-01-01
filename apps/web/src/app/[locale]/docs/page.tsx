@@ -5,6 +5,7 @@ import { LocaleSwitcher } from "@resana/ui/locale-switcher";
 import { ThemeToggle } from "@resana/ui/theme";
 import { Brand } from "@/components/brand";
 import { FeatureMenu } from "@/components/feature-menu";
+import { guideIntro } from "@/lib/features";
 
 import { Link } from "@/i18n/navigation";
 
@@ -39,11 +40,7 @@ export default async function Docs({ params }: Props) {
       <main id="main">
         <GuideBrowser
           title={fa ? "از تقویم تا اتاق مصاحبه" : "From calendar to interview"}
-          description={
-            fa
-              ? "با حساب رسانا تقویم خود را بسازید. اگر اتصال به صحبت فعال باشد، می‌توانید برای رزروها اتاق مصاحبه بگیرید."
-              : "Set up your calendar with Resana. Connect Sohbat to reserve an interview room for each booking."
-          }
+          description={guideIntro(fa)}
         />
         <GuideArt locale={fa ? "fa" : "en"} />
       </main>

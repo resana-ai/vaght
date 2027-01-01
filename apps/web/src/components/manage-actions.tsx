@@ -17,11 +17,13 @@ export function ManageActions({
   token,
   status,
   canChange,
+  canReschedule = true,
   attended,
 }: {
   token: string;
   status: string;
   canChange: boolean;
+  canReschedule?: boolean;
   attended: boolean;
 }) {
   const t = useTranslations("link");
@@ -85,11 +87,13 @@ export function ManageActions({
           ) : null}
           {canChange ? (
             <>
-              <Button asChild variant="outline">
-                <Link href={`/b/${token}/reschedule`} prefetch={false}>
-                  <CalendarClock aria-hidden /> {t("reschedule")}
-                </Link>
-              </Button>
+              {canReschedule ? (
+                <Button asChild variant="outline">
+                  <Link href={`/b/${token}/reschedule`} prefetch={false}>
+                    <CalendarClock aria-hidden /> {t("reschedule")}
+                  </Link>
+                </Button>
+              ) : null}
               <ConfirmDialog
                 open={open === "cancel"}
                 onOpenChange={(o) => show(o ? "cancel" : null)}

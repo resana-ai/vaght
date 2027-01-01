@@ -285,6 +285,40 @@ describe("the guest's three steps", () => {
     expect(missing).toEqual([]);
   });
 
+  it.each([
+    ["en", "host", /Saturday 3 October/, /08:00/],
+    ["fa", "guest", /۱۱ مهر/, /۰۸:۰۰/],
+  ] as const)("shows who calls instead of promising a meeting link in %s", async (lang, caller, date, time) => {
+    const { book, eventTypes } = MESSAGES[lang];
+    queued.push(
+      Response.json(
+        {
+          id: "bkg_phone",
+          status: "confirmed",
+          start: "2026-10-03T06:00:00Z",
+          end: "2026-10-03T07:00:00Z",
+          display: { guest: "08:00", host: "09:30", both: "08:00 / 09:30" },
+          location: { kind: "phone", phone_by: caller },
+          manage_url: "/b/phone",
+        },
+        { status: 201 },
+      ),
+    );
+    renderUI(<BookingFlow eventType={{ ...eventType, locations: [{ kind: "phone" }] }} lang={lang} />, lang);
+    const day = await screen.findByRole("button", { name: date });
+    await waitFor(() => expect(day).toBeEnabled());
+    await userEvent.click(day);
+    await userEvent.click(await screen.findByRole("button", { name: time }));
+    await userEvent.type(await screen.findByLabelText(new RegExp("^" + book.name)), "Sam");
+    await userEvent.type(screen.getByLabelText(new RegExp("^" + book.phone)), "09351112233");
+    await userEvent.click(screen.getByRole("button", { name: book.confirm }));
+    await screen.findByText(book.booked);
+    expect(screen.getByText(caller === "host" ? eventTypes.hostCalls : eventTypes.guestCalls)).toBeVisible();
+    expect(screen.queryByText(book.linkLater)).toBeNull();
+    const managePath = lang === "en" ? "/en/b/phone" : "/b/phone";
+    expect(screen.getByRole("link", { name: book.manage })).toHaveAttribute("href", managePath);
+  });
+
   it("labels a holiday and keeps it from being chosen", async () => {
     renderUI(<BookingFlow eventType={eventType} lang="en" />, "en");
     const holiday = await screen.findByRole("button", {

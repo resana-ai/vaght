@@ -1,42 +1,50 @@
 "use server";
 
+import { toLatinDigits } from "@resana/ui/format";
 import { getTranslations } from "next-intl/server";
 import type { ActionResult } from "@/lib/action-result";
 import { flag, idempotency, int, list, settle, text } from "@/lib/actions";
 import { call, ifMatch } from "@/lib/v";
 import { hostStart } from "../host-time";
 
-const DAY_NAMES = ["sat", "sun", "mon", "tue", "wed", "thu", "fri"];
+const DAY_NAMES = ["sat", "sun", "mon", "tue", "wed", "thu", "fri"] as const;
 
-/** "09:00-12:00, 14:00-17:00" per weekday → the API's rules. A blank day is closed. */
-function rulesOf(form: FormData) {
-  const rules: { weekday: number; start: string; end: string }[] = [];
-  DAY_NAMES.forEach((name, weekday) => {
-    for (const range of (text(form, `day_${name}`) ?? "").split(/[,،]/)) {
-      const match = /(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/.exec(
-        range.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))),
-      );
-      if (match)
-        rules.push({
-          weekday,
-          start: `${match[1]!.padStart(2, "0")}:${match[2]}`,
-          end: `${match[3]!.padStart(2, "0")}:${match[4]}`,
-        });
-    }
-  });
-  return rules;
+/** Empty hours can close a whole day. Never discard an incomplete range. */
+function parseHours(raw: string | undefined) {
+  const intervals: { start: string; end: string }[] = [];
+  if (!raw) return intervals;
+  for (const range of toLatinDigits(raw).split(/[,،]/)) {
+    const match = /^(\d{1,2}:[0-5]\d)\s*[-–—]\s*(\d{1,2}:[0-5]\d)$/.exec(range.trim());
+    if (!match) return null;
+    const start = match[1]!.padStart(5, "0");
+    const end = match[2]!.padStart(5, "0");
+    if (start >= end || end > "24:00") return null;
+    intervals.push({ start, end });
+  }
+  return intervals;
+}
+
+function invalidHours(field: string, title: string): ActionResult {
+  return { ok: false, error: { status: 422, title, fields: { [field]: title } } };
 }
 
 export async function saveSchedule(form: FormData): Promise<ActionResult> {
   const t = await getTranslations("availability");
   const region = text(form, "region");
+  const rules: { weekday: number; start: string; end: string }[] = [];
+  for (const [weekday, name] of DAY_NAMES.entries()) {
+    const field = `day_${name}`;
+    const intervals = parseHours(text(form, field));
+    if (!intervals) return invalidHours(field, t("badRanges", { field: t(`days.${name}`) }));
+    for (const interval of intervals) rules.push({ weekday, ...interval });
+  }
   return settle(
     await call("PATCH", `/v1/schedules/${text(form, "id")}`, {
       headers: ifMatch(int(form, "version") ?? 1),
       body: {
         name: text(form, "name"),
         time_zone: text(form, "time_zone"),
-        rules: rulesOf(form),
+        rules,
         region: region === "none" ? null : region,
         respect_holidays: flag(form, "respect_holidays"),
         respect_sudden_closures: flag(form, "respect_sudden_closures"),
@@ -50,10 +58,10 @@ export async function saveSchedule(form: FormData): Promise<ActionResult> {
 export async function addOverride(form: FormData): Promise<ActionResult> {
   const t = await getTranslations("availability");
   const kind = text(form, "kind") ?? "closed";
-  const intervals = (text(form, "intervals") ?? "").split(/[,،]/).flatMap((r) => {
-    const m = /(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/.exec(r);
-    return m ? [{ start: `${m[1]!.padStart(2, "0")}:${m[2]}`, end: `${m[3]!.padStart(2, "0")}:${m[4]}` }] : [];
-  });
+  const intervals = parseHours(text(form, "intervals"));
+  if (!intervals || (kind !== "closed" && !intervals.length)) {
+    return invalidHours("intervals", t("badRanges", { field: t("overrideHours") }));
+  }
   return settle(
     await call("PUT", `/v1/schedules/${text(form, "schedule_id")}/overrides/${text(form, "date")}`, {
       body: { kind, intervals, note: text(form, "note") ?? null },

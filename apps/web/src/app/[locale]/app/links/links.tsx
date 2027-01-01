@@ -126,7 +126,7 @@ export function LinkRow({ link, title, locale }: { link: SchedulingLink; title: 
             fields={{ id: link.id, locale }}
             disabled={link.sent_count >= 3}
           >
-            {t("send")} ({f.number(link.sent_count)}/۳)
+            {t("send")} ({f.number(link.sent_count)}/{f.number(3)})
           </ActionButton>
           <ActionButton
             size="sm"

@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { type ReactNode } from "react";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { features } from "@/lib/features";
+import { MESSAGES } from "@/test/intl";
 import { FeatureMenu } from "./feature-menu";
 import { ProductGuide } from "./product-guide";
 import { chapters } from "./feature-chapters";
@@ -187,6 +188,25 @@ it.each(locales)("the landing guide starts with one open step, and each step exp
     expect(part.open).toBe(false);
   }
   expect(screen.getByRole("link")).toHaveAttribute("href", expect.stringMatching(/^\/[^/]/));
+});
+
+it.each(locales)("qualifies calendar conflicts, private links and room setup in %s", (lang) => {
+  const fa = lang === "fa";
+  const [availability, event, links] = features(fa);
+  expect(availability.instructions).toContain(MESSAGES[lang].calendars.checkConflicts);
+  expect(availability.instructions).toContain(fa ? "خالی" : "blank");
+  expect(MESSAGES[lang].calendars.connectHint).toContain(fa ? "جداگانه" : "separately");
+  expect(event.instructions).toContain(fa ? "مکان جلسه" : "meeting location");
+  expect(MESSAGES[lang].eventTypes.roomHint).toContain(fa ? "چند بسته" : "multiple kits");
+  expect(links.instructions).toContain(fa ? "یک‌بارمصرف" : "single-use");
+  expect(links.instructions).toContain(fa ? "سه بار" : "three times");
+  expect(links.instructions).toContain(fa ? "مهلت" : "deadline");
+  expect(MESSAGES[lang].holidays.description).toContain(fa ? "منطقه" : "region");
+  const { container } = show(lang, <ProductGuide fa={fa} />);
+  const guide = container.querySelector(".product-guide")!;
+  expect(guide).toHaveTextContent(fa ? "بستهٔ مصاحبه" : "interview kit");
+  expect(guide).toHaveTextContent(fa ? "لینک مدیریت" : "management link");
+  expect(guide).toHaveTextContent(fa ? "میلادی" : "Gregorian");
 });
 
 it.each(locales)("the feature menu exposes the localized handbook and live product routes (%s)", async (lang) => {

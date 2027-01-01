@@ -115,7 +115,7 @@ export function Overrides({ schedule }: { schedule: Schedule }) {
               <option value="replace">{t("kinds.replace")}</option>
             </NativeSelect>
           </Field>
-          <Field label={t("overrideHours")} optional>
+          <Field label={t("overrideHours")} hint={t("overrideHoursHint")}>
             <Input name="intervals" ltr placeholder="10:00-12:00" />
           </Field>
           <SubmitButton disabled={!date}>{t("addOverride")}</SubmitButton>

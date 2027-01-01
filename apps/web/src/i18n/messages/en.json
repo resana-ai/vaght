@@ -61,11 +61,12 @@
   },
   "manage": {
     "addIcs": "Add to calendar",
-    "linkLater": "The meeting link will be sent before it starts",
+    "linkLater": "Meeting details are unavailable. Check with the host before the meeting.",
     "map": "Map",
     "pickNew": "Pick a new time",
     "proposalTitle": "The host has proposed another time",
     "proposalBody": "Your time no longer works for the host. Pick one of the free times; nothing changes until you do.",
+    "proposalClosed": "You can no longer choose a new time here. Contact the host to discuss the proposed change.",
     "reschedulesLeft": "{n, plural, =0 {You cannot reschedule again} one {You can reschedule once more} other {You can reschedule {n} more times}}",
     "status": {
       "pending_payment": "Awaiting payment",
@@ -112,7 +113,7 @@
   },
   "holidays": {
     "title": "Official holidays {year}",
-    "description": "Official holidays and lunar occasions; booking pages close these days automatically.",
+    "description": "Schedules that observe holidays close on the dates that apply to their region.",
     "source": "Source",
     "feed": "Calendar feed",
     "sudden": "Sudden closures",
@@ -167,7 +168,7 @@
     "when": "When",
     "hostTime": "In the host's time",
     "meetWarning": "The meeting link is available only after confirmation.",
-    "linkLater": "The meeting link is sent before it starts",
+    "linkLater": "Meeting details are unavailable. Check your management link or contact the host.",
     "map": "Map",
     "remindMe": "How should we remind you?",
     "channel": {
@@ -344,7 +345,7 @@
     "placeLabel": "Name of the place",
     "address": "Address or link",
     "mapLink": "Map link",
-    "roomHint": "Publish the interview questions in Sohbat first. Each booking gets its own link.",
+    "roomHint": "Publish an interview kit in Sohbat first. If you have multiple kits, ask your administrator to match this event type to the right kit.",
     "roomOff": "Sohbat rooms are switched off. Choose another place.",
     "contactRequired": "What must the guest give?",
     "contact": {
@@ -441,6 +442,7 @@
     "to": "To",
     "weeklyHours": "Weekly hours",
     "hoursHint": "Write each day like 10:00-13:00, 15:00-18:00; empty means closed.",
+    "badRanges": "Check {field}. Enter complete ranges such as 09:00-12:00, 14:00-17:00. Each range must end after it starts.",
     "days": {
       "sat": "Saturday",
       "sun": "Sunday",
@@ -479,6 +481,7 @@
     "date": "Day",
     "overrideKind": "What about that day?",
     "overrideHours": "Hours",
+    "overrideHoursHint": "Leave blank only to close the whole day. Otherwise enter the affected hours.",
     "kinds": {
       "closed": "Closed",
       "add": "Extra hours",
@@ -571,7 +574,7 @@
     "description": "Connect your calendar so nobody books your busy hours.",
     "privacy": "We only see whether an hour is busy or free. We never read or keep titles, attendees or descriptions.",
     "connect": "Connect a calendar",
-    "connectHint": "A calendar does two things: it shows your busy hours and receives new bookings.",
+    "connectHint": "Choose which calendars to check for conflicts. To save bookings, grant write access and select a destination calendar separately.",
     "connectButton": "Connect",
     "writeEvents": "Save bookings in this calendar",
     "writeEventsHint": "This needs permission to save. Without it we only see busy hours.",
@@ -622,7 +625,7 @@
   },
   "links": {
     "title": "Scheduling links",
-    "description": "Make a link for one person. We hold a few times so nobody else takes them.",
+    "description": "Create a link for one guest. You can hold up to three times or let the guest choose from all available times.",
     "new": "New link",
     "eventType": "Event type",
     "candidateName": "Guest name",
@@ -649,8 +652,8 @@
     "until": "Until",
     "held": "Held times",
     "preference": "The guest is free at these times",
-    "send": "Send text",
-    "sent": "Sent",
+    "send": "Send link",
+    "sent": "Request accepted",
     "revoke": "Revoke",
     "revokeTitle": "Stop this link?",
     "revokeBody": "Held times are released and the link stops working.",

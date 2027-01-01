@@ -1,6 +1,7 @@
 import { PageTitle } from "@resana/ui/page-art";
 import { CalendarClock, CalendarPlus } from "lucide-react";
 import { RoomAccess } from "@/components/room-access";
+import { PhoneCall } from "@/components/phone-call";
 import { isSharedRoom } from "@/lib/meeting-locations";
 import { MeetAccess } from "@/components/meet-access";
 import { Alert } from "@resana/ui/alert";
@@ -28,7 +29,7 @@ interface View {
   };
   guest_time_zone: string;
   host_time_zone: string;
-  location: { kind: string; url?: string; address?: string; map_url?: string };
+  location: { kind: string; url?: string; address?: string; map_url?: string; phone_by?: "host" | "guest" | null };
   calendar_write?: string;
   can_change: boolean;
   reschedules_left: number;
@@ -56,6 +57,7 @@ export default async function ManagePage({ params }: Props) {
   const res = await pub<View>(`bookings/${token}`);
   if (res.status !== 200) notFound();
   const b = res.body;
+  const canReschedule = b.can_change && b.reschedules_left > 0;
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <PageTitle className="text-2xl font-bold" device="meeting">
@@ -92,6 +94,10 @@ export default async function ManagePage({ params }: Props) {
               url={b.location.url}
               write={b.calendar_write}
             />
+          ) : b.status === "confirmed" && b.location.kind === "phone" ? (
+            <p className="text-sm">
+              <PhoneCall caller={b.location.phone_by} />
+            </p>
           ) : b.status === "confirmed" ? (
             <p className="text-sm">
               {b.location.url ? (
@@ -127,14 +133,16 @@ export default async function ManagePage({ params }: Props) {
           tone="warning"
           title={t("proposalTitle")}
           action={
-            <Button asChild size="sm">
-              <Link href={`/b/${token}/reschedule`} prefetch={false}>
-                <CalendarClock aria-hidden /> {t("pickNew")}
-              </Link>
-            </Button>
+            canReschedule ? (
+              <Button asChild size="sm">
+                <Link href={`/b/${token}/reschedule`} prefetch={false}>
+                  <CalendarClock aria-hidden /> {t("pickNew")}
+                </Link>
+              </Button>
+            ) : undefined
           }
         >
-          {t("proposalBody")}
+          {canReschedule ? t("proposalBody") : t("proposalClosed")}
         </Alert>
       ) : null}
       {b.status === "confirmed" ? (
@@ -146,8 +154,14 @@ export default async function ManagePage({ params }: Props) {
           </Button>
         </div>
       ) : null}
-      <ManageActions token={token} status={b.status} canChange={b.can_change} attended={b.attendance_confirmed} />
-      {b.status === "confirmed" ? (
+      <ManageActions
+        token={token}
+        status={b.status}
+        canChange={b.can_change}
+        canReschedule={canReschedule}
+        attended={b.attendance_confirmed}
+      />
+      {b.status === "confirmed" && b.can_change ? (
         <p className="text-xs text-muted">{t("reschedulesLeft", { n: b.reschedules_left })}</p>
       ) : null}
     </div>
