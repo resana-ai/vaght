@@ -1,12 +1,13 @@
 """A tool of ``mcp/actions.py`` is the page's own route: one that acts, one refused for a person
 without the right, one that waits for approval, one that only returns the page."""
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
 
-from vaght_api import security
+from vaght_api import ratelimit, security
 from vaght_api.platform.fake import FakePlatform
 from vaght_api.platform.personas import NEGAR, SAMAN
 
@@ -159,10 +160,19 @@ async def test_an_agent_without_a_tool_is_still_refused(
     assert late.status_code == 403 and "human-action-required" in late.text
 
 
-async def test_the_tools_have_their_own_limit(client: AsyncClient, mcp: Mcp) -> None:
+async def test_the_tools_have_their_own_limit(
+    client: AsyncClient, mcp: Mcp, monkeypatch: pytest.MonkeyPatch
+) -> None:
     await onboard(client)
+    # Keep the fixed window independent of runner speed and the start of the next minute.
+    # Only this module reads the controlled clock. The counter still uses PostgreSQL.
+    second = 1_800_000_059
+    monkeypatch.setattr(ratelimit, "time", SimpleNamespace(time=lambda: second))
     codes = [(await mcp.call("get_booking_page"))["isError"] for _ in range(61)]
-    assert not any(codes[:60]) and codes[60]
+    assert not any(codes[:60])
+    assert codes[60]
+    second += 1
+    assert not (await mcp.call("get_booking_page"))["isError"]
 
 
 async def test_our_assistant_cancels_a_hosted_meeting_only_after_the_yes_and_an_app_never(
