@@ -23,6 +23,7 @@ import { ActionButton } from "@/components/action-form";
 import { Link } from "@/i18n/navigation";
 import { BRAND_ID } from "@/lib/constants";
 import { formatter } from "@/lib/format";
+import { publicPreviewPath } from "@/lib/public-preview";
 import { getMe } from "@/lib/session";
 import type { CalendarLink, Notice } from "@/lib/types";
 import { get } from "@/lib/v";
@@ -85,7 +86,7 @@ async function HostOverview({ locale }: { locale: string }) {
             <>
               <CopyButton text={pageUrl} label={t("copyLink")} />
               <Button asChild variant="outline">
-                <a href={o.page_url} target="_blank" rel="noopener">
+                <a href={publicPreviewPath(locale, o.page_url)} target="_blank" rel="noopener">
                   <Eye aria-hidden /> {t("viewPage")}
                 </a>
               </Button>

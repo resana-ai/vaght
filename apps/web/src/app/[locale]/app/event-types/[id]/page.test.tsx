@@ -6,12 +6,13 @@ import fa from "@/i18n/messages/fa.json";
 import { formatter } from "@/lib/format";
 import EventTypePage from "./page";
 
-const { get, getMe, language } = vi.hoisted(() => ({
+const { get, getMe, language, maybe } = vi.hoisted(() => ({
   get: vi.fn(),
   getMe: vi.fn(),
+  maybe: vi.fn(),
   language: { current: "en" },
 }));
-vi.mock("@/lib/v", () => ({ get }));
+vi.mock("@/lib/v", () => ({ get, maybe }));
 vi.mock("@/lib/session", () => ({ getMe, meetingAccess: async () => ({}) }));
 vi.mock("../actions", () => ({ duplicateEventType: vi.fn(), setStatus: vi.fn(), updateEventType: vi.fn() }));
 vi.mock("../event-type-form", () => ({ EventTypeForm: () => null }));
@@ -27,6 +28,36 @@ vi.mock("next-intl/server", () => ({
       namespace,
     }),
 }));
+
+it.each([
+  ["en", "host", "active", "/en/cedarworks/portfolio"],
+  ["fa", "host", "active", "/cedarworks/portfolio"],
+  ["en", "team", "hidden", "/en/t/cedar-team/portfolio"],
+  ["fa", "team", "active", "/t/cedar-team/portfolio"],
+  ["en", "host", "archived", null],
+] as const)("keeps the selected locale in the %s %s preview (%s)", async (locale, owner, status, expected) => {
+  getMe.mockResolvedValue({ host: { username: "cedarworks" } });
+  maybe.mockResolvedValue({ slug: "cedar-team", enabled: true });
+  get.mockImplementation(async (path: string) =>
+    path === "/v1/schedules"
+      ? { items: [] }
+      : { id: "portfolio", title: "Portfolio", slug: "portfolio", owner, status },
+  );
+  const page = await EventTypePage({ params: Promise.resolve({ id: "portfolio", locale }) });
+  const { container } = render(
+    <NextIntlClientProvider locale={locale} messages={locale === "fa" ? fa : en} timeZone="Asia/Tehran">
+      {page}
+    </NextIntlClientProvider>,
+  );
+  if (!expected) {
+    expect(container.querySelector('a[target="_blank"]')).toBeNull();
+    return;
+  }
+  const preview = screen.getByRole("link", { name: expected });
+  expect(preview).toHaveAttribute("href", expected);
+  expect(preview).toHaveAttribute("target", "_blank");
+  expect(preview).toHaveAttribute("rel", "noopener");
+});
 
 it.each(["fa", "en"])(
   "shows both sides of a daylight-saving change in the host's selected time zone and calendar (%s)",

@@ -6,6 +6,7 @@ import { SectionTitle } from "@resana/ui/section-title";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ActionButton } from "@/components/action-form";
 import { formatter } from "@/lib/format";
+import { publicPreviewPath } from "@/lib/public-preview";
 import { getMe, meetingAccess } from "@/lib/session";
 import type { EventType, Schedule } from "@/lib/types";
 import { get, maybe } from "@/lib/v";
@@ -30,7 +31,8 @@ export default async function EventTypePage({ params }: Props) {
       : me?.host?.username
         ? `/${encodeURIComponent(me.host.username)}`
         : null;
-  const publicPath = base && et.status !== "archived" ? `${base}/${encodeURIComponent(et.slug)}` : null;
+  const publicPath =
+    base && et.status !== "archived" ? publicPreviewPath(locale, `${base}/${encodeURIComponent(et.slug)}`) : null;
   const schedules = me?.host ? (await get<{ items: Schedule[] }>("/v1/schedules")).items : [];
   return (
     <>
