@@ -192,6 +192,12 @@ jobs:
           tags: ci/${{ matrix.component }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+      - name: Start the production web image and check its HTTP response
+        if: matrix.component == 'web'
+        env:
+          COMPONENT: ${{ matrix.component }}
+          ARCH: amd64
+        run: bash .github/scripts/check-native.sh --built
       - name: Image size budget (compressed)
         run: |
           size=$(docker save "ci/${{ matrix.component }}:${{ github.sha }}" | gzip -1 | wc -c)
