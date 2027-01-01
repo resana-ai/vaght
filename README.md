@@ -7,7 +7,7 @@
 Vaght lets candidates choose an interview time from the hours your team can actually offer. Set buffers and notice periods, share a booking link and keep the meeting details together when someone needs to reschedule.
 
 <p align="center">
-<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="10 Guides" height="28"></a>
+<a href="docs/guide/en/features.md"><img src="docs/guide/badges/features.svg" alt="11 Guides" height="28"></a>
 <a href="docs/guide/en/interfaces.md#http-operations"><img src="docs/guide/badges/interfaces.svg" alt="123 API" height="28"></a>
 <a href="docs/guide/en/agents.md#registered-workflows"><img src="docs/guide/badges/agents.svg" alt="2 Workflows" height="28"></a>
 <a href="docs/guide/en/interfaces.md#mcp-tools"><img src="docs/guide/badges/tools.svg" alt="83 MCP tools" height="28"></a>
@@ -22,7 +22,7 @@ Vaght lets candidates choose an interview time from the hours your team can actu
 </p>
 
 <p align="center">
-<a href="docs/guide/en/index.md">Start here</a> · <a href="docs/guide/en/features.md">Features</a> · <a href="docs/guide/en/agents.md">AI agents</a> · <a href="docs/guide/en/deployment.md#deploy-kubernetes">Kubernetes</a> · <a href="docs/guide/en/deployment.md#deploy-infrastructure">OpenTofu &amp; Terraform</a> · <a href="docs/guide/en/interfaces.md">API and MCP</a> · <a href="docs/explore.html">Interactive manual</a>
+<a href="docs/guide/en/index.md">Start here</a> · <a href="docs/guide/en/features.md">Features</a> · <a href="docs/guide/en/agents.md">AI agents</a> · <a href="docs/guide/en/deployment.md#deploy-kubernetes">Kubernetes</a> · <a href="docs/guide/en/deployment.md#deploy-infrastructure">OpenTofu &amp; Terraform</a> · <a href="docs/guide/en/interfaces.md">API and MCP</a> · <a href="docs/explore.html">Interactive manual (open from checkout)</a>
 </p>
 
 <p align="center">
@@ -48,7 +48,9 @@ Turn availability into an interview both people can keep. Booking pages and meet
 
 Set a 30-minute portfolio review with a ten-minute buffer. Check the time zone as a guest, reserve one slot and verify that rescheduling releases the original time.
 
-![Vaght workspace in English](docs/images/workspace.png)
+**[Find a meeting type by owner, length or availability and see which pages are active.](docs/guide/en/features.md#topic-event-types)**
+
+![Find a meeting type by owner, length or availability and see which pages are active.](docs/images/workspace.png)
 
 ### Follow the workflow
 
@@ -60,7 +62,7 @@ Set a 30-minute portfolio review with a ten-minute buffer. Check the time zone a
 | 2 | [Set booking rules](docs/guide/en/features.md#topic-event-types) | Check the duration, notice period and meeting location from the guest’s perspective. |
 | 3 | [Manage a reservation](docs/guide/en/features.md#topic-guest-changes) | Reopen the reservation after a change and confirm its time and status. |
 
-**[Set weekly working hours in the host’s time zone.](docs/guide/en/features.md)**
+**[Set weekly working hours in the host’s time zone.](docs/guide/en/features.md#topic-availability)**
 
 ![Set weekly working hours in the host’s time zone.](docs/images/workflow.png)
 
@@ -69,7 +71,7 @@ Set a 30-minute portfolio review with a ten-minute buffer. Check the time zone a
 
 The web client requests approval access at sign-in. If that permission is declined, follow the link to Core for the decision. Calendar availability and video meeting creation require their own connections.
 
-**[Preview available 45-minute portfolio reviews in London.](docs/guide/en/features.md)**
+**[Preview available 45-minute portfolio reviews in London.](docs/guide/en/features.md#topic-host-profile)**
 
 ![Preview available 45-minute portfolio reviews in London.](docs/images/detail.png)
 
@@ -77,7 +79,7 @@ The web client requests approval access at sign-in. If that permission is declin
 
 Search by guest or meeting title. Switch between your calendar and team bookings to locate the right host before rescheduling. To change future availability, edit the event type instead.
 
-**[Find upcoming bookings by guest or meeting.](docs/guide/en/features.md)**
+**[Find upcoming bookings by guest or meeting.](docs/guide/en/features.md#topic-host-bookings)**
 
 ![Find upcoming bookings by guest or meeting.](docs/images/page.png)
 
@@ -122,7 +124,7 @@ sequenceDiagram
 > [!CAUTION]
 > Rescheduling can leave a stale meeting link in someone’s calendar. Check the invitation each participant received and the status of the original slot.
 
-**[Filter active event types by title and check the duration of each slot.](docs/guide/en/features.md)**
+**[Filter active event types by title and check the duration of each slot.](docs/guide/en/features.md#topic-event-types)**
 
 ![Filter active event types by title and check the duration of each slot.](docs/images/context.png)
 
@@ -154,7 +156,7 @@ flowchart LR
 
 </details>
 
-**123 documented HTTP operations** · **83 MCP tools** · **2 guided workflows** · **10 feature guides**
+**123 documented HTTP operations** · **83 MCP tools** · **2 guided workflows** · **11 feature guides**
 
 Use the [interface inventory](docs/guide/en/interfaces.md) to identify the operation and its product. The [interactive reference](apps/web/public/reference/index.html) includes the exported request and response definitions. A registered tool still needs the relevant user's access and an enabled product.
 

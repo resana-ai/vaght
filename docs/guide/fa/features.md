@@ -17,6 +17,7 @@
 | [اتاق جیتسی](features.md#topic-jitsi-meet) | مدیر آدرس امن سرور جیتسی را تنظیم می‌کند و در «تیم ← صفحهٔ رزرو» اجازهٔ استفاده می‌دهد. میزبان وارد «انواع جلسه» می‌شود. |
 | [استفاده از لینک زوم یا تیمز](features.md#topic-existing-video-links) | میزبان باید لینک شرکت در جلسهٔ زوم یا مایکروسافت تیمز را داشته باشد و تیم استفاده از آن سرویس را مجاز کرده باشد. |
 | [دعوت اختصاصی](features.md#topic-private-links) | میزبان پس از انتشار نوع جلسه به بخش «لینک‌ها» می‌رود. |
+| [پیدا کردن جلسه‌ای که میزبان آن هستید](features.md#topic-host-bookings) | با حساب میزبان وارد شوید و «رزروها» را باز کنید. اگر به هماهنگی رزروهای تیم دسترسی دارید، «رزروهای من» یا «همهٔ تیم» را انتخاب کنید. |
 | [مدیریت رزرو مهمان](features.md#topic-guest-changes) | مهمان با لینک خصوصی مدیریت رزرو وارد می‌شود. |
 
 ![وقت](../../images/workspace.png)
@@ -353,6 +354,44 @@
 - [`vaght.get_scheduling_link`](../../../apps/web/public/reference/index.html?lang=fa&product=vaght&section=tools&item=read+vaght.get_scheduling_link)
 
 [صفحهٔ تعاملی](../../explore.html?lang=fa#guide/private-links) · [همهٔ قابلیت‌ها](features.md)
+
+<a id="topic-host-bookings"></a>
+
+## پیدا کردن جلسه‌ای که میزبان آن هستید
+
+<p align="center"><img src="../figures/guide-host-bookings.svg" alt="پیدا کردن جلسه‌ای که میزبان آن هستید" width="496"></p>
+
+با حساب میزبان وارد شوید و «رزروها» را باز کنید. اگر به هماهنگی رزروهای تیم دسترسی دارید، «رزروهای من» یا «همهٔ تیم» را انتخاب کنید.
+
+### مراحل انجام
+
+1. یکی از بخش‌های «پیش‌رو»، «گذشته» یا «بسته‌شده» را باز کنید.
+2. نام مهمان، عنوان رویداد یا شناسه را جست‌وجو کنید.
+3. با انتخاب محل برگزاری، وضعیت تداخل تقویم یا حداکثر مدت به دقیقه، فهرست را محدود کنید.
+4. نتیجه‌ها را بر اساس زمان شروع یا مدت مرتب کنید و یک رزرو را باز کنید.
+
+### نمونهٔ عملی
+
+میزبان شرکت سیدر ورکس سه رزرو پیش‌رو دارد. برای پیدا کردن جلسهٔ بررسی نمونه‌کار کامرون رید، واژهٔ «Portfolio» را از عنوان انگلیسی رویداد جست‌وجو می‌کند، «حداکثر دقیقه» را روی ۴۵ می‌گذارد و ترتیب «نزدیک‌ترین قرار» را نگه می‌دارد.
+
+ردیف کامرون را باز کنید و ساعت شروع ۹، مدت ۴۵ دقیقه و وضعیت «قطعی» را بررسی کنید. اگر رزرو هنوز قطعی نیست، ببینید منتظر تأیید است یا پرداخت.
+
+### بررسی نتیجه
+
+نام مهمان و میزبان، زمان و وضعیت رزرو را بررسی کنید. «بسته‌شده» شامل رزروهای لغوشده، جابه‌جاشده و منقضی‌شده است. جلسهٔ پیش‌رو ممکن است هنوز در انتظار تأیید یا پرداخت باشد.
+
+> **نکتهٔ کاربردی**
+>
+> با عوض کردن زبانه، فیلترها باقی می‌مانند. اگر جلسهٔ ۴۵ دقیقه‌ای را پیدا نمی‌کنید، «پاک کردن همه» را بزنید تا محدودیت زمانی کوتاه‌تر برداشته شود. بعد زبانه و محدودهٔ رزروهای تیم را بررسی کنید.
+
+### رابط‌ها و ابزارهای این کار
+
+- [`GET /v1/bookings`](../../../apps/web/public/reference/index.html?lang=fa&product=vaght&section=api&item=get+%2Fv1%2Fbookings)
+- [`GET /v1/bookings/{booking_id}`](../../../apps/web/public/reference/index.html?lang=fa&product=vaght&section=api&item=get+%2Fv1%2Fbookings%2F%7Bbooking_id%7D)
+- [`vaght.list_team_bookings`](../../../apps/web/public/reference/index.html?lang=fa&product=vaght&section=tools&item=read+vaght.list_team_bookings)
+- [`vaght.get_booking`](../../../apps/web/public/reference/index.html?lang=fa&product=vaght&section=tools&item=read+vaght.get_booking)
+
+[صفحهٔ تعاملی](../../explore.html?lang=fa#guide/host-bookings) · [همهٔ قابلیت‌ها](features.md)
 
 <a id="topic-guest-changes"></a>
 

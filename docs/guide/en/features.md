@@ -17,6 +17,7 @@ Set a 30-minute portfolio review with a ten-minute buffer. Check the time zone a
 | [Offer a Jitsi room](features.md#topic-jitsi-meet) | The administrator configures the HTTPS Jitsi server and permits Jitsi in Team → Booking page. A host opens Event types. |
 | [Use an existing Zoom or Teams link](features.md#topic-existing-video-links) | A host opens Event types with a participant link from Zoom or Microsoft Teams and team permission for that service. |
 | [Invite one guest](features.md#topic-private-links) | Hosts open Links after publishing an event type. |
+| [Find a meeting you host](features.md#topic-host-bookings) | Sign in as a host and open Bookings. If you can coordinate team bookings, choose Mine or Whole team. |
 | [Manage a reservation](features.md#topic-guest-changes) | Guests use the private management link included with their booking. |
 
 ![Vaght](../../images/workspace.png)
@@ -353,6 +354,44 @@ The invitation brings the guest to the intended event. A consumed single-use lin
 - [`vaght.get_scheduling_link`](../../../apps/web/public/reference/index.html?lang=en&product=vaght&section=tools&item=read+vaght.get_scheduling_link)
 
 [Interactive chapter](../../explore.html?lang=en#guide/private-links) · [All features](features.md)
+
+<a id="topic-host-bookings"></a>
+
+## Find a meeting you host
+
+<p align="center"><img src="../figures/guide-host-bookings.svg" alt="Find a meeting you host" width="496"></p>
+
+Sign in as a host and open Bookings. If you can coordinate team bookings, choose Mine or Whole team.
+
+### Steps
+
+1. Choose Upcoming, Past or Closed.
+2. Search by guest, event or reference.
+3. Narrow the list by meeting location, calendar conflict or maximum duration in minutes.
+4. Sort by start time or duration and open a booking.
+
+### Worked example
+
+The host at Cedar Works has three upcoming bookings. To find Cameron Reed’s portfolio review, the host searches for Portfolio, sets Max minutes to 45 and keeps Next meeting first.
+
+Open Cameron’s row and verify the 09:00 start, 45-minute duration and Confirmed status. If the status is still pending, check whether approval or payment is outstanding before counting the meeting as confirmed.
+
+### Check the result
+
+Check the guest, host, time and status on the booking. Closed includes cancelled, rescheduled and expired bookings. A future meeting can still be waiting for approval or payment.
+
+> **Field note**
+>
+> Switching tabs keeps your filters. If a 45-minute meeting disappears, select Clear all to remove any shorter time limit, then check the selected tab and team scope.
+
+### Related API operations and tools
+
+- [`GET /v1/bookings`](../../../apps/web/public/reference/index.html?lang=en&product=vaght&section=api&item=get+%2Fv1%2Fbookings)
+- [`GET /v1/bookings/{booking_id}`](../../../apps/web/public/reference/index.html?lang=en&product=vaght&section=api&item=get+%2Fv1%2Fbookings%2F%7Bbooking_id%7D)
+- [`vaght.list_team_bookings`](../../../apps/web/public/reference/index.html?lang=en&product=vaght&section=tools&item=read+vaght.list_team_bookings)
+- [`vaght.get_booking`](../../../apps/web/public/reference/index.html?lang=en&product=vaght&section=tools&item=read+vaght.get_booking)
+
+[Interactive chapter](../../explore.html?lang=en#guide/host-bookings) · [All features](features.md)
 
 <a id="topic-guest-changes"></a>
 
