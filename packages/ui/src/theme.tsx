@@ -84,7 +84,22 @@ export function ThemeToggle({ initial = "dark" }: { initial?: ThemePreference })
           <Icon />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent
+        onCloseAutoFocus={(event) => {
+          // The exit animation can outlast the next tap. Keep the newly focused control.
+          const menu = event.target;
+          if (!(menu instanceof HTMLElement)) return;
+          const { activeElement, body, documentElement } = menu.ownerDocument;
+          if (
+            activeElement &&
+            activeElement !== body &&
+            activeElement !== documentElement &&
+            !menu.contains(activeElement)
+          ) {
+            event.preventDefault();
+          }
+        }}
+      >
         <DropdownMenuRadioGroup
           value={pref}
           onValueChange={(value) => {
