@@ -905,20 +905,28 @@ async def send_link(
     if link.sent_count >= links.MAX_SENDS:
         raise Problem(409, "conflict", "The link was already sent three times")
     prefill = links.prefill_of(link)
-    destination = body.to or prefill.get("phone") or prefill.get("email")
-    if not destination:
+    if body.to is None:
+        raw_phone = str(prefill.get("phone") or "").strip()
+        email = str(prefill.get("email") or "").strip()
+    else:
+        # An explicit destination replaces the saved contacts for this send only.
+        target = body.to.strip()
+        raw_phone, email = ("", target) if "@" in target else (target, "")
+    if not raw_phone and not email:
         raise Problem(422, "validation-error", "No phone or e-mail to send to")
-    phone = normalize_phone(destination) if "@" not in destination else None
+    phone = normalize_phone(raw_phone) if raw_phone else None
     caps = await platform.capabilities()
     channel = body.channel or (
         "sms" if phone and is_iranian_mobile(phone) and caps.sms else "email"
     )
-    if channel == "email" and "@" not in destination:
-        destination = prefill.get("email") or ""
-    if not destination:
-        raise Problem(
-            422, "validation-error", "An e-mail address is needed: SMS is not available here"
-        )
+    if channel == "sms":
+        if not phone:
+            raise Problem(422, "validation-error", "A phone number is needed to send a text")
+        destination = phone
+    else:
+        if "@" not in email:
+            raise Problem(422, "validation-error", "An e-mail address is needed to send an e-mail")
+        destination = email
     et = await session.get(EventType, link.event_type_id)
     text = messages.render(
         "link_invite",
@@ -935,7 +943,7 @@ async def send_link(
     )
     message_id = await platform.send_message(
         channel=channel,
-        to=phone or destination,
+        to=destination,
         body=text.body,
         subject=text.subject if channel == "email" else None,
         locale=body.locale,
