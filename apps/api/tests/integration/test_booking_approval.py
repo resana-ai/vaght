@@ -1,15 +1,18 @@
 """A meeting type that needs the host's yes: the guest is told, waits, and gets the answer."""
 
+import json
 from datetime import timedelta
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 
 from vaght_api import clock
 from vaght_api.db import system_session
 from vaght_api.jobs import JobContext, attendance, reminders
 from vaght_api.models.booking import Booking
+from vaght_api.models.platform import OutboxEvent
 from vaght_api.platform.fake import FakePlatform
 from vaght_api.settings import get_settings
 
@@ -98,6 +101,39 @@ async def test_a_host_cannot_attest_before_approval_or_start(
     async with system_session(app.state.sessionmaker) as session:
         booked = await session.get(Booking, item["id"])
         assert booked and booked.completed_at and starts <= booked.completed_at < booked.end_at
+
+
+@pytest.mark.parametrize("attested", [False, True])
+@pytest.mark.parametrize("after_cutoff", [False, True])
+async def test_undo_no_show_preserves_one_completion(
+    client: AsyncClient, anon: AsyncClient, app: Any, attested: bool, after_cutoff: bool
+) -> None:
+    item = await asked(client, anon)
+    path = f"/v1/bookings/{item['id']}"
+    assert (await client.post(f"{path}/approve")).status_code == 200
+    starts = clock.datetime.fromisoformat(item["start"].replace("Z", "+00:00"))
+    clock.freeze(starts + timedelta(minutes=6))
+    if attested:
+        assert (await client.post(f"{path}/attended")).status_code == 200
+    marked = await client.post(f"{path}/no-show", json={"party": "guest"})
+    assert marked.json()["status"] == "no_show"
+    clock.travel(timedelta(hours=5) if after_cutoff else timedelta(minutes=1))
+    restored = await client.delete(f"{path}/no-show")
+    completed = attested or after_cutoff
+    assert restored.json()["status"] == ("completed" if completed else "confirmed")
+    async with system_session(app.state.sessionmaker) as session:
+        row = await session.get(Booking, item["id"])
+        assert row is not None
+        expected = starts + timedelta(minutes=6) if attested else clock.now()
+        assert row.completed_at == (expected if completed else None)
+        events = await session.scalars(
+            select(OutboxEvent.payload).where(
+                OutboxEvent.topic == "vaght.booking", OutboxEvent.key == row.id
+            )
+        )
+        types = [json.loads(event)["type"] for event in events]
+        assert types.count("vaght.booking.completed") == int(completed)
+        assert types.count("vaght.booking.no_show") == 2
 
 
 async def test_a_no_frees_the_time_and_tells_the_guest(

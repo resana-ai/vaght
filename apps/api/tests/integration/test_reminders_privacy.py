@@ -92,6 +92,49 @@ async def test_a_reminder_in_the_guests_quiet_hours_moves_to_the_evening_before(
     ]
 
 
+@pytest.mark.parametrize(("locale", "lead"), [("en", "in 35 min"), ("fa", "۳۵ دقیقه دیگر")])
+async def test_late_reminders_send_once_with_the_remaining_time(
+    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform, locale: str, lead: str
+) -> None:
+    await onboard(client)
+    et = await event_type(client)
+    start = (await slots(anon, et["id"]))[8]["start"]
+    res = await book(
+        anon,
+        et["id"],
+        start,
+        guest=guest(email="guest@example.com", channels=["email"], locale=locale),
+    )
+    assert res.status_code == 201
+    await reminders.job(ctx(app, platform))
+    assert len(platform.messages) == 1
+    clock.freeze(datetime.fromisoformat(start) - timedelta(minutes=35))
+    assert await reminders.job(ctx(app, platform)) == 2
+    assert await reminders.job(ctx(app, platform)) == 0
+    assert len(platform.messages) == 2
+    assert lead in platform.messages[-1]["body"]
+    async with system_session(app.state.sessionmaker) as session:
+        rows = await session.scalars(select(Reminder).where(Reminder.kind == "reminder"))
+        assert {r.offset_min: r.status for r in rows} == {1440: "skipped", 60: "sent"}
+
+
+async def test_a_worker_catching_up_at_the_start_sends_no_past_reminders(
+    client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
+) -> None:
+    await onboard(client)
+    et = await event_type(client)
+    start = (await slots(anon, et["id"]))[8]["start"]
+    assert (await book(anon, et["id"], start)).status_code == 201
+    await reminders.job(ctx(app, platform))
+    assert len(platform.messages) == 1
+    clock.freeze(datetime.fromisoformat(start))
+    assert await reminders.job(ctx(app, platform)) == 2
+    assert len(platform.messages) == 1
+    async with system_session(app.state.sessionmaker) as session:
+        rows = await session.scalars(select(Reminder).where(Reminder.kind == "reminder"))
+        assert [(r.status, r.attempts) for r in rows] == [("skipped", 0)] * 2
+
+
 async def test_a_failed_channel_falls_back_to_the_next_one(
     client: AsyncClient, anon: AsyncClient, app, platform: FakePlatform
 ) -> None:

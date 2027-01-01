@@ -1321,7 +1321,11 @@ async def revert_no_show(
     if now > booking.end_at + NO_SHOW_UNTIL:
         raise Problem(409, "no-show-window", "The 48-hour window has passed")
     party = booking.no_show_party
-    booking.status = "completed" if now >= booking.end_at + COMPLETE_AFTER else "confirmed"
+    # Marking a no-show preserves any prior completion, including early host attestations.
+    already_completed = booking.completed_at is not None
+    booking.status = (
+        "completed" if already_completed or now >= booking.end_at + COMPLETE_AFTER else "confirmed"
+    )
     booking.no_show_party = None
     booking.no_show_at = None
     booking.version += 1
@@ -1345,7 +1349,7 @@ async def revert_no_show(
         reverted=True,
         external_ref=booking.external_ref,
     )
-    if booking.status == "completed":
+    if booking.status == "completed" and not already_completed:
         booking.completed_at = now
         publish(
             session,

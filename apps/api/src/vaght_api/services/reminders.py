@@ -10,6 +10,7 @@ a host ignore quiet hours; everything else obeys them (spec §10.6).
 
 import json
 from datetime import datetime, timedelta
+from math import ceil
 from typing import Any
 
 import structlog
@@ -43,7 +44,7 @@ def manage_url(settings: Settings, token: str) -> str:
 
 
 def lead_text(offset_min: int, locale: str) -> str:
-    if offset_min >= 1440:
+    if offset_min >= 1440 and offset_min % 1440 == 0:
         days = offset_min // 1440
         return (
             (f"{digits(str(days), locale)} روز دیگر" if days > 1 else "فردا")
@@ -51,8 +52,11 @@ def lead_text(offset_min: int, locale: str) -> str:
             else (f"in {days} days" if days > 1 else "tomorrow")
         )
     if offset_min >= 60:
-        hours = offset_min // 60
-        return f"{digits(str(hours), locale)} ساعت دیگر" if locale == "fa" else f"in {hours} h"
+        hours, minutes = divmod(offset_min, 60)
+        if locale == "fa":
+            extra = f" و {digits(str(minutes), locale)} دقیقه" if minutes else ""
+            return f"{digits(str(hours), locale)} ساعت{extra} دیگر"
+        return f"in {hours} h {minutes} min" if minutes else f"in {hours} h"
     return (
         f"{digits(str(offset_min), locale)} دقیقه دیگر"
         if locale == "fa"
@@ -88,7 +92,7 @@ async def queue_message(
 
 
 async def _context(
-    session: AsyncSession, settings: Settings, row: Reminder, booking: Booking
+    session: AsyncSession, settings: Settings, row: Reminder, booking: Booking, now: datetime
 ) -> dict[str, Any] | None:
     guest = await session.scalar(select(Guest).where(Guest.booking_id == booking.id))
     et = await session.get(EventType, booking.event_type_id)
@@ -124,7 +128,8 @@ async def _context(
             "note": et.host_note,
             "location_text": where,
             "lead": lead_text(
-                row.offset_min, guest.locale if row.audience == "guest" else host.locale
+                ceil((booking.start_at - now).total_seconds() / 60),
+                guest.locale if row.audience == "guest" else host.locale,
             ),
             "old_start": previous.start_at if previous else None,
         },
@@ -245,10 +250,30 @@ async def deliver(
     ):
         row.status = "skipped"
         return
-    if row.kind == "reminder" and booking.status != "confirmed":
-        row.status, row.error = "skipped", "not approved yet"
-        return
-    ctx = await _context(session, settings, row, booking)
+    if row.kind == "reminder":
+        if booking.status != "confirmed":
+            row.status, row.error = "skipped", "not approved yet"
+            return
+        if booking.start_at <= now:
+            row.status, row.error = "skipped", "meeting already started"
+            return
+        # A late worker can pick up both the day-before and one-hour notices at once.
+        newer = await session.scalar(
+            select(Reminder.id)
+            .where(
+                Reminder.booking_id == booking.id,
+                Reminder.kind == "reminder",
+                Reminder.audience == row.audience,
+                Reminder.offset_min < row.offset_min,
+                Reminder.send_at <= now,
+                Reminder.status.in_(("scheduled", "sent", "fell_back")),
+            )
+            .limit(1)
+        )
+        if newer is not None:
+            row.status, row.error = "skipped", "superseded by a later reminder"
+            return
+    ctx = await _context(session, settings, row, booking, now)
     if ctx is None:
         row.status = "skipped"
         row.error = "guest data deleted"
