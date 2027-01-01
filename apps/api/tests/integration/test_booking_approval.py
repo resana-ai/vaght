@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select
 
@@ -21,7 +22,7 @@ from .conftest import book, event_type, guest, onboard, slots
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
-def ctx(app: Any, platform: FakePlatform) -> JobContext:
+def ctx(app: FastAPI, platform: FakePlatform) -> JobContext:
     return JobContext(get_settings(), app.state.sessionmaker, platform)
 
 
@@ -39,7 +40,7 @@ async def asked(client: AsyncClient, anon: AsyncClient, nth: int = 8) -> dict[st
 
 
 async def test_a_request_waits_and_the_guest_hears_the_yes(
-    client: AsyncClient, anon: AsyncClient, app: Any, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     item = await asked(client, anon)
     assert item["status"] == "pending_approval"
@@ -73,7 +74,7 @@ async def test_a_request_waits_and_the_guest_hears_the_yes(
 
 
 async def test_an_answer_before_the_notice_sends_one_message_only(
-    client: AsyncClient, anon: AsyncClient, app: Any, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     item = await asked(client, anon)
     assert (await client.post(f"/v1/bookings/{item['id']}/approve")).status_code == 200
@@ -82,7 +83,7 @@ async def test_an_answer_before_the_notice_sends_one_message_only(
 
 
 async def test_a_host_cannot_attest_before_approval_or_start(
-    client: AsyncClient, anon: AsyncClient, app: Any
+    client: AsyncClient, anon: AsyncClient, app: FastAPI
 ) -> None:
     item = await asked(client, anon)
     path = f"/v1/bookings/{item['id']}"
@@ -106,7 +107,7 @@ async def test_a_host_cannot_attest_before_approval_or_start(
 @pytest.mark.parametrize("attested", [False, True])
 @pytest.mark.parametrize("after_cutoff", [False, True])
 async def test_undo_no_show_preserves_one_completion(
-    client: AsyncClient, anon: AsyncClient, app: Any, attested: bool, after_cutoff: bool
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, attested: bool, after_cutoff: bool
 ) -> None:
     item = await asked(client, anon)
     path = f"/v1/bookings/{item['id']}"
@@ -137,7 +138,7 @@ async def test_undo_no_show_preserves_one_completion(
 
 
 async def test_a_no_frees_the_time_and_tells_the_guest(
-    client: AsyncClient, anon: AsyncClient, app: Any, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     item = await asked(client, anon)
     await reminders.job(ctx(app, platform))
@@ -154,7 +155,7 @@ async def test_a_no_frees_the_time_and_tells_the_guest(
 
 
 async def test_a_request_without_an_answer_is_closed_at_its_start(
-    client: AsyncClient, anon: AsyncClient, app: Any, platform: FakePlatform
+    client: AsyncClient, anon: AsyncClient, app: FastAPI, platform: FakePlatform
 ) -> None:
     item = await asked(client, anon)
     begins = datetime.fromisoformat(item["start"].replace("Z", "+00:00"))
@@ -193,7 +194,7 @@ CITY = {"id": "city", "label_fa": "شهر", "type": "choice", "options": ["ته�
 
 
 async def test_a_changed_form_leaves_the_answers_of_earlier_bookings_alone(
-    client: AsyncClient, anon: AsyncClient, app: Any
+    client: AsyncClient, anon: AsyncClient, app: FastAPI
 ) -> None:
     await onboard(client)
     et = await event_type(
@@ -240,7 +241,7 @@ async def test_a_changed_form_leaves_the_answers_of_earlier_bookings_alone(
 
 
 async def test_a_booking_from_before_the_repair_says_that_its_question_texts_are_of_today(
-    client: AsyncClient, anon: AsyncClient, app: Any
+    client: AsyncClient, anon: AsyncClient, app: FastAPI
 ) -> None:
     await onboard(client)
     et = await event_type(client, questions=[TOPIC])

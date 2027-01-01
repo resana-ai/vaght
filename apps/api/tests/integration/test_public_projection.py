@@ -1,21 +1,25 @@
 """Public scheduling links always resolve the correct published appointment."""
 
 from datetime import timedelta
+from unittest.mock import Mock
 
 import pytest
 import segno
+from httpx import AsyncClient
 
 from vaght_api import clock
+from vaght_api.platform.fake import FakePlatform
 from vaght_api.platform.personas import ORG, SAMAN
 
+from ..conftest import AsUser
 from .conftest import SAT, event_type, onboard, slots
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
 
 async def test_widget_event_from_team_and_qr_link_never_open_personal_appointment(
-    client, anon, as_user, monkeypatch
-):
+    client: AsyncClient, anon: AsyncClient, as_user: AsUser, monkeypatch: pytest.MonkeyPatch
+) -> None:
     host = await onboard(client)
     personal = await event_type(client, "personal")
     team = await event_type(
@@ -62,17 +66,12 @@ async def test_widget_event_from_team_and_qr_link_never_open_personal_appointmen
     assert widget["team_slug"] == "cedar"
     assert widget["allowed_origins"] == ["https://careers.example"]
     assert "meet.example" not in str(widget)
-    qr = []
-    encode = segno.make
-
-    def capture(url, **kwargs):
-        qr.append(url)
-        return encode(url, **kwargs)
-
+    capture = Mock(wraps=segno.make)
     monkeypatch.setattr(segno, "make", capture)
     code = await client.get(f"/v1/embeds/{eid}/qr")
     assert code.headers["content-type"].startswith("image/svg+xml")
-    assert qr[-1].endswith("/t/cedar/engineering")
+    assert capture.call_args is not None
+    assert capture.call_args.args[0].endswith("/t/cedar/engineering")
     assert (await client.get(f"/v1/embeds/{eid}/qr?format=png")).content.startswith(b"\x89PNG")
     assert personal["id"] != team["id"]
     as_user(SAMAN)
@@ -87,7 +86,9 @@ async def test_widget_event_from_team_and_qr_link_never_open_personal_appointmen
     assert (await client.get(f"/v1/embeds/{eid}/qr")).status_code == 404
 
 
-async def test_hidden_direct_link_archival_and_embedded_details(client, anon):
+async def test_hidden_direct_link_archival_and_embedded_details(
+    client: AsyncClient, anon: AsyncClient
+) -> None:
     await onboard(client)
     path = "/v1/public/pages/negar"
     visible = await event_type(client, "team-intro")
@@ -131,7 +132,9 @@ async def test_hidden_direct_link_archival_and_embedded_details(client, anon):
     assert (await anon.get(path)).status_code == 404
 
 
-async def test_month_discovery_matches_daily_slots_and_reservations_release(client, anon):
+async def test_month_discovery_matches_daily_slots_and_reservations_release(
+    client: AsyncClient, anon: AsyncClient
+) -> None:
     await onboard(client)
     et = await event_type(client)
     found = await slots(anon, et["id"])
@@ -156,7 +159,9 @@ async def test_month_discovery_matches_daily_slots_and_reservations_release(clie
     assert chosen in [item["start"] for item in await slots(anon, et["id"])]
 
 
-async def test_schedule_replacement_overrides_and_ownership(client, anon, as_user, platform):
+async def test_schedule_replacement_overrides_and_ownership(
+    client: AsyncClient, anon: AsyncClient, as_user: AsUser, platform: FakePlatform
+) -> None:
     await onboard(client)
     path = "/v1/schedules"
     [old] = (await client.get(path)).json()["items"]
@@ -225,7 +230,9 @@ async def test_schedule_replacement_overrides_and_ownership(client, anon, as_use
     assert (await client.delete(item)).status_code == 404
 
 
-async def test_event_type_creation_and_duplicate_return_usable_first_edit_versions(client):
+async def test_event_type_creation_and_duplicate_return_usable_first_edit_versions(
+    client: AsyncClient,
+) -> None:
     await onboard(client)
     original = await event_type(client)
     assert original["version"] == 1

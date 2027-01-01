@@ -23,6 +23,7 @@ from vaght_api.domain.usernames import (
     validate,
 )
 from vaght_api.errors import Problem, problem_responses
+from vaght_api.i18n import request_language
 from vaght_api.idempotency import IdempotentRoute
 from vaght_api.ids import new_id
 from vaght_api.listing import Counted, contains, folded, listing
@@ -896,23 +897,25 @@ async def duplicate_event_type(
         await plans.ensure_event_type_slot(
             session, platform, await get(session, Host, et.host_id or "")
         )
-    slug = et.slug
+    candidates = []
     for n in range(2, 50):
-        candidate = f"{et.slug}-{n}"[:60]
-        taken = await session.scalar(
-            select(func.count())
-            .select_from(EventType)
-            .where(
+        suffix = f"-{n}"
+        candidates.append(et.slug[: 60 - len(suffix)].rstrip("-") + suffix)
+    taken = set(
+        await session.scalars(
+            select(func.lower(EventType.slug)).where(
                 EventType.tenant_id == et.tenant_id,
-                func.lower(EventType.slug) == candidate,
-                EventType.host_id.is_(et.host_id)
-                if et.host_id is None
-                else EventType.host_id == et.host_id,
+                func.lower(EventType.slug).in_(candidates),
+                EventType.host_id == et.host_id
+                if et.owner_kind == "host"
+                else EventType.owner_kind == "team",
             )
         )
-        if not taken:
-            slug = candidate
-            break
+    )
+    slug = next((value for value in candidates if value not in taken), None)
+    if slug is None:
+        raise Problem(409, "conflict", "No unused address for this copy")
+    label = " (copy)" if request_language(request) == "en" else " (کپی)"
     now = clock.now()
     copy = EventType(
         id=new_id("evt"),
@@ -920,7 +923,7 @@ async def duplicate_event_type(
         owner_kind=et.owner_kind,
         host_id=et.host_id,
         slug=slug,
-        title=f"{et.title} (کپی)",
+        title=et.title[: 120 - len(label)].rstrip() + label,
         description=et.description,
         kind=et.kind,
         status="hidden",
